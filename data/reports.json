@@ -1,23 +1,29 @@
-[
-  {
-    "date": "2026-11-28",
-    "repo": "spring-ai-ops",
-    "pr": 0,
-    "kind": "routine",
-    "module": "spec-report-skill",
-    "title": "스펙 변경 리포트 스케줄러 — 매일 23:00 역할과 흐름",
-    "summary": "루틴 스케줄러가 그날 머지된 PR을 읽어 스펙 변경만 골라 공개 아카이브 리포트로 발행하는 5단 흐름",
-    "path": "2026-11-28/spec-report-scheduler-flow.html",
-    "repoUrl": "https://github.com/yuripapago/spring-ai-ops"
-  },
-  {
-    "date": "2026-11-28",
-    "repo": "arch-tech",
-    "pr": 80,
-    "module": "arch-security-starter",
-    "title": "X-MEMBER-NO 기반 MemberInfo 컨텍스트와 @CurrentMember 도입",
-    "summary": "요청 앞단 필터에서 회원번호와 신뢰 IP를 한 번만 추출해 공유하고, 컨트롤러가 @CurrentMember로 주입받도록 변경",
-    "path": "2026-11-28/pr-80.html",
-    "prUrl": "https://github.com/yuripapago/arch-tech/pull/80"
-  }
-]
+[ {
+  "date" : "2026-11-28",
+  "repo" : "arch-tech",
+  "pr" : 82,
+  "module" : "arch-config-starter",
+  "title" : "arch-config-starter 리뷰 지적 수정",
+  "summary" : "리스트 정본·쓰기 응답·전파 시점·리바인딩 원자성 수정을 포함한 변경.",
+  "path" : "2026-11-28/pr-82-fix-config-arch-config-starter-revision.html",
+  "prUrl" : "https://github.com/yuripapago/arch-tech/pull/82"
+}, {
+  "date" : "2026-11-28",
+  "repo" : "arch-tech",
+  "pr" : 80,
+  "module" : "arch-security-starter",
+  "title" : "X-MEMBER-NO 기반 MemberInfo 컨텍스트와 @CurrentMember 도입",
+  "summary" : "요청 앞단 필터에서 회원번호와 신뢰 IP를 한 번만 추출해 공유하고, 컨트롤러가 @CurrentMember로 주입받도록 변경",
+  "path" : "2026-11-28/pr-80.html",
+  "prUrl" : "https://github.com/yuripapago/arch-tech/pull/80"
+}, {
+  "date" : "2026-11-28",
+  "repo" : "spring-ai-ops",
+  "pr" : 0,
+  "kind" : "routine",
+  "module" : "spec-report-skill",
+  "title" : "스펙 변경 리포트 스케줄러 — 매일 23:00 역할과 흐름",
+  "summary" : "루틴 스케줄러가 그날 머지된 PR을 읽어 스펙 변경만 골라 공개 아카이브 리포트로 발행하는 5단 흐름",
+  "path" : "2026-11-28/spec-report-scheduler-flow.html",
+  "repoUrl" : "https://github.com/yuripapago/spring-ai-ops"
+} ]
