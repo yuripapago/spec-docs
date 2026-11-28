@@ -178,10 +178,11 @@
       display: flex;
       align-items: stretch;
       gap: 4px;
-      min-width: 740px;
+      min-width: 720px;
     }
     .node {
       flex: 1;
+      min-width: 0;
       background: var(--bg);
       border: 1.5px solid var(--border);
       border-radius: 8px;
@@ -205,10 +206,10 @@
       transform: translateY(-2px);
       box-shadow: 0 4px 12px rgba(180, 60, 50, 0.14);
     }
-    .node-kicker { font-size: 0.68rem; font-weight: 700; color: var(--ink-muted); margin-bottom: 3px; }
+    .node-kicker { font-size: 0.68rem; font-weight: 700; color: var(--ink-muted); margin-bottom: 3px; word-break: keep-all; }
     .node-kicker.new { color: var(--accent); }
-    .node-title { font-size: 0.84rem; font-weight: 800; }
-    .node-sub { font-size: 0.73rem; color: var(--ink-muted); margin-top: 2px; }
+    .node-title { font-size: 0.8rem; font-weight: 800; line-height: 1.45; letter-spacing: -0.01em; word-break: keep-all; overflow-wrap: anywhere; }
+    .node-sub { font-size: 0.72rem; color: var(--ink-muted); margin-top: 2px; word-break: keep-all; }
 
     /* Animated Data Packet Arrow */
     .arrow {
@@ -217,11 +218,12 @@
       flex-direction: column;
       justify-content: center;
       align-items: center;
-      min-width: 54px;
-      font-size: 0.67rem;
+      min-width: 46px;
+      font-size: 0.63rem;
       color: var(--ink-muted);
       text-align: center;
     }
+    .arrow > span { white-space: nowrap; }
     .arrow-track {
       position: relative;
       width: 44px;
@@ -491,7 +493,7 @@ cc-worker:
   <script>
     const NODES = [
       {
-        kicker: "진입 · 포털 / 텔레그램", title: "Portal · Telegram · Webhook", sub: "포털 :80 → :8096", changed: false, edge: "POST · SSE", lang: "http",
+        kicker: "① 진입 · 채널", title: "포털 · 텔레그램", sub: ":80 → :8096", changed: false, edge: "POST·SSE", lang: "http",
         desc: "포털(:80)은 화면 사본을 두지 않고 /api/v1/ops/* 를 같은 오리진에서 프록시합니다. 텔레그램은 인라인 버튼 callback_query(apr|ok|APR-…|n-…)로 승인 결정을 보내고, GitHub·Alertmanager 웹훅은 각자의 서명·토큰으로만 검증합니다. 사설망 PoC라 사람이 부르는 경로에는 인증이 없고, 외부에서 들어오는 웹훅만 자체 비밀을 확인합니다.",
         code: `POST /api/v1/ops/agent/chat/stream                 # 포털 agent-chat — text/event-stream(SSE)
 POST /api/v1/ops/agent/approvals/telegram/webhook   # 인라인 버튼 callback_query
@@ -502,7 +504,7 @@ POST /api/v1/ops/alerts/webhook                     # Alertmanager FIRING / reso
 # SSE 진행 스트림만 따로 떼어 두었다 — 공용 버퍼링·180s 타임아웃에 잘리지 않게`
       },
       {
-        kicker: "분기 · 순서가 계약", title: "AgentTurnGateway", sub: "의도 · 거부 · 위임 분기", changed: true, edge: "의도 L0/L1/L2", lang: "kotlin",
+        kicker: "② 분기 · 계약", title: "AgentTurnGateway", sub: "의도 · 거부 · 위임", changed: true, edge: "분기", lang: "kotlin",
         desc: "AgentTurnGateway 는 '어느 길로 보낼지'만 정하고 구현은 협력 클래스가 맡습니다. 거부가 위임보다 앞서야 '지금 배포해'가 '대상 레포를 알려 주세요'로 새지 않고, 코드 위임이 모델 계획보다 앞서야 이슈 번호가 있을 때 계획을 다시 세우지 않습니다. 루틴이 툴 루프보다 앞에 있어 '매일 9시에'가 결정적으로 해석됩니다. 채널은 PORTAL · TELEGRAM · ROUTINE 셋이고, ROUTINE 턴에서는 등록 툴을 메뉴에서 뺍니다(자기 복제 방지).",
         code: `// 순서를 바꾸면 같은 문장의 답이 달라진다 (AgentTurnGateway)
 session → recall → explicitMemory → intent(L0/L1/L2)
@@ -514,7 +516,7 @@ session → recall → explicitMemory → intent(L0/L1/L2)
 // 의도 L1 채택: top1 >= 0.5 그리고 top1 - top2 >= 0.4`
       },
       {
-        kicker: "툴 루프 · 6,000 예산", title: "AgentToolLoopTurn", sub: "라운드 5 · 툴 10회", changed: true, edge: "툴 메뉴 600", lang: "kotlin",
+        kicker: "③ 툴 루프", title: "AgentToolLoopTurn", sub: "예산 6,000 · 스킬 1,400", changed: true, edge: "툴 호출", lang: "kotlin",
         desc: "모델이 툴 메뉴를 보고 스스로 고르는 단일 ReAct 루프(라운드 5 · 툴 10회 · 벽시계 45초 · LLM 호출 1회 15초)입니다. 프롬프트 조립은 AgentContextAssembler 한 곳에서만 하고, 총 6,000토큰을 넘으면 오래된 턴부터 폐기합니다(usage.trimmed=true). 스킬 상한 1,400은 2026-11-28에 올린 값입니다 — spec-report 본문이 약 1,993토큰이라 900에서 통째로 버려졌고, 트레이스에는 '장착'으로 남았지만 모델은 절차를 한 줄도 보지 못했습니다. 답은 실행 기록과 대조한 뒤(AgentAnswerVerifier) 검증을 통과한 문단만 SSE로 나갑니다.",
         code: `object Caps {                       // AgentContextAssembler — 구역 상한
     const val INSTRUCTIONS_TOOL_LOOP = 3_200
@@ -529,8 +531,8 @@ session → recall → explicitMemory → intent(L0/L1/L2)
 val turnBudget = properties.turnTokenBudget   // 6,000 — 넘으면 오래된 턴부터 폐기`
       },
       {
-        kicker: "게이트 · 승인 · DLP", title: "AgentToolGateway + Approval", sub: "nonce 1회용 · 감사", changed: true, edge: "승인 뒤 실행", lang: "kotlin",
-        desc: "모든 툴 호출은 AgentToolGateway.invoke 한 문을 지납니다. 등급은 타입(non-null enum)이라 '등급을 깜빡한 툴'이 읽기처럼 보일 수 없고, 쓰기는 실행 0건으로 멈춘 뒤 승인 카드(APR-YYYYMMDD-NNNN · nonce 12자 · TTL 10분)를 만듭니다. 승인 여부는 consumeGrant 조건부 UPDATE 1문장만 답하고(동시 더블클릭에도 효과 1회), 소비된 승인은 툴이 실패해도 돌아오지 않습니다. 원장을 읽거나 쓰지 못하면 실행하지 않습니다(fail-closed). 본문 상한 2,000자는 저장 인자 상한 4,000자 안쪽이라 '카드에 실린 그대로' 실행됩니다.",
+        kicker: "④ 승인 게이트", title: "AgentToolGateway", sub: "Approval · DLP", changed: true, edge: "승인", lang: "kotlin",
+        desc: "모든 툴 호출은 AgentToolGateway.invoke 한 문을 지납니다. 등급은 타입(non-null enum)이라 '등급을 깜빡한 툴'이 읽기처럼 보일 수 없고, 쓰기는 실행 0건으로 멈춘 뒤 AgentApprovalService 가 승인 카드(APR-YYYYMMDD-NNNN · nonce 12자 · TTL 10분)를 만듭니다. 승인 여부는 consumeGrant 조건부 UPDATE 1문장만 답하고(동시 더블클릭에도 효과 1회), 소비된 승인은 툴이 실패해도 돌아오지 않습니다. 원장을 읽거나 쓰지 못하면 실행하지 않습니다(fail-closed). 본문 상한 2,000자는 저장 인자 상한 4,000자 안쪽이라 '카드에 실린 그대로' 실행됩니다.",
         code: `val argsHash = sha256(canonicalArgs)                  // 같은 인자는 같은 해시
 val card = AgentApprovalDraft(tool, target, effect, reversible, undo)
 when (approvals.issue(card)) {                       // 멱등키 5분 창 · 같은 인자는 Reused
@@ -542,7 +544,7 @@ when (approvals.issue(card)) {                       // 멱등키 5분 창 · �
 consumeGrantById(approvalId) ?: return blocked("APPROVAL_NOT_CONSUMED")`
       },
       {
-        kicker: "워커 · 저장소", title: "cc-worker · RAG · PG/GitHub", sub: ":8098 / :8097 / ops_agent", changed: false, edge: "", lang: "yaml",
+        kicker: "⑤ 워커 · 저장소", title: "cc-worker · RAG", sub: ":8098 / :8097 / PG", changed: false, edge: "", lang: "yaml",
         desc: "무거운 일은 :8096 밖으로 나갑니다. cc-worker(:8098)는 Claude Code CLI를 전용 worktree에서 headless로 돌리고, 호스트 포트를 열지 않아 arch-network 안에서만 닿습니다 — 코드 실행기가 밖에서 직접 불릴 수 있으면 인증 경계가 한 겹 사라집니다. 패치는 pushBranch=false라 원격에 아무것도 나가지 않고, PR은 승인 뒤 ops가 자기 토큰으로 만듭니다(컨테이너 경계 = 시크릿 경계). team-knowledge-mcp(:8097)는 팀 문서·코드 검색과 LLM Wiki 컴파일을 맡고, Qdrant 블루·그린 컬렉션으로 색인을 갈아 끼웁니다. 상태는 Postgres ops_agent 15개 표에 남습니다.",
         code: `# 실행 경계 — 워커가 하는 일 / 하지 않는 일
 # 모드   ISSUE_PATCH(미리보기 패치, pushBranch=false) · PR_REVIEW(읽기 툴 3) · PERF_PLAN
