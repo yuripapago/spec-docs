@@ -13,9 +13,9 @@
   "repo" : "arch-tech",
   "pr" : 82,
   "module" : "arch-config-starter",
-  "title" : "arch-config-starter 리뷰 지적 수정",
-  "summary" : "리스트 정본·쓰기 응답·전파 시점·리바인딩 원자성 수정을 포함한 변경.",
-  "path" : "2026-11-28/pr-82-fix-config-arch-config-starter-revision.html",
+  "title" : "스펙 및 아키텍처 변경 사항",
+  "summary" : "PR #82는 새로운 API 엔드포인트 추가를 포함하며, 클라이언트와의 데이터 형식을 변경하였습니다.",
+  "path" : "2026-11-28/pr-82-feature-na.html",
   "prUrl" : "https://github.com/yuripapago/arch-tech/pull/82"
 }, {
   "date" : "2026-11-28",
