@@ -1,5 +1,15 @@
 [ {
   "date" : "2026-11-28",
+  "repo" : "spring-ai-ops",
+  "pr" : 138,
+  "kind" : "spec",
+  "module" : "ai-ops-architecture",
+  "title" : "AI Ops 전체 구조 — 한 턴이 지나는 다섯 계층",
+  "summary" : "포털·텔레그램·웹훅의 요청이 AgentTurnGateway 분기 → 툴 루프 → 승인 게이트를 지나 답이 되고, 되돌릴 수 없는 쓰기는 승인 카드에서 멈추는 구조",
+  "path" : "2026-11-28/ai-ops-architecture.html",
+  "prUrl" : "https://github.com/yuripapago/spring-ai-ops/pull/138"
+}, {
+  "date" : "2026-11-28",
   "repo" : "arch-tech",
   "pr" : 82,
   "module" : "arch-config-starter",
