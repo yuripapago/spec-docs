@@ -516,7 +516,7 @@ session → recall → explicitMemory → intent(L0/L1/L2)
 // 의도 L1 채택: top1 >= 0.5 그리고 top1 - top2 >= 0.4`
       },
       {
-        kicker: "③ 툴 루프", title: "AgentToolLoopTurn", titleHtml: "AgentToolLoop<br/>Turn", sub: "예산 6,000 · 스킬 1,400", changed: true, edge: "툴 호출", lang: "kotlin",
+        kicker: "③ 툴 루프", title: "AgentToolLoopTurn", titleHtml: "AgentToolLoop<br/>Turn", sub: "6,000 · 스킬 1,400", changed: true, edge: "툴 호출", lang: "kotlin",
         desc: "모델이 툴 메뉴를 보고 스스로 고르는 단일 ReAct 루프(라운드 5 · 툴 10회 · 벽시계 45초 · LLM 호출 1회 15초)입니다. 프롬프트 조립은 AgentContextAssembler 한 곳에서만 하고, 총 6,000토큰을 넘으면 오래된 턴부터 폐기합니다(usage.trimmed=true). 스킬 상한 1,400은 2026-11-28에 올린 값입니다 — spec-report 본문이 약 1,993토큰이라 900에서 통째로 버려졌고, 트레이스에는 '장착'으로 남았지만 모델은 절차를 한 줄도 보지 못했습니다. 답은 실행 기록과 대조한 뒤(AgentAnswerVerifier) 검증을 통과한 문단만 SSE로 나갑니다.",
         code: `object Caps {                       // AgentContextAssembler — 구역 상한
     const val INSTRUCTIONS_TOOL_LOOP = 3_200
