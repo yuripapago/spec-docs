@@ -1,6 +1,17 @@
 [
   {
     "date": "2026-11-28",
+    "repo": "spring-ai-ops",
+    "pr": 0,
+    "kind": "routine",
+    "module": "spec-report-skill",
+    "title": "스펙 변경 리포트 스케줄러 — 매일 23:00 역할과 흐름",
+    "summary": "루틴 스케줄러가 그날 머지된 PR을 읽어 스펙 변경만 골라 공개 아카이브 리포트로 발행하는 5단 흐름",
+    "path": "2026-11-28/spec-report-scheduler-flow.html",
+    "repoUrl": "https://github.com/yuripapago/spring-ai-ops"
+  },
+  {
+    "date": "2026-11-28",
     "repo": "arch-tech",
     "pr": 80,
     "module": "arch-security-starter",

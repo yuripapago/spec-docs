@@ -305,6 +305,25 @@
     function esc(s) {
       return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     }
+    // 항목의 번호 — PR 은 숫자, 루틴·일반 리포트는 0. 문자열이 와도 정렬이 깨지지 않게 숫자로 맞춘다.
+    function prNo(r) {
+      const n = Number(r && r.pr);
+      return Number.isFinite(n) && n > 0 ? Math.trunc(n) : 0;
+    }
+    // 배지 글 — PR 이 아니면 "루틴"/"리포트"로 적는다(PR #0 은 없는 번호다).
+    function prLabel(r) {
+      const n = prNo(r);
+      if (n > 0) return `PR #${n}`;
+      return esc(r && r.kind === "routine" ? "루틴" : "리포트");
+    }
+    // 원본 링크 — PR 이 있으면 PR, 루틴 리포트면 레포.
+    function sourceLink(r) {
+      const n = prNo(r);
+      const url = n > 0 ? r.prUrl : (r.repoUrl || r.prUrl);
+      if (!url) return "";
+      const label = n > 0 ? `GitHub PR #${n} ↗` : "GitHub 저장소 ↗";
+      return `<a class="card-src" href="${esc(url)}" target="_blank" rel="noopener">${label}</a>`;
+    }
 
     function repoCounts() {
       const counts = {};
@@ -330,7 +349,9 @@
     function matches(r, q) {
       if (activeRepo !== "전체" && r.repo !== activeRepo) return false;
       if (!q) return true;
-      const hay = [r.title, r.summary, r.module, r.repo, r.date, "pr " + r.pr, "#" + r.pr].join(" ").toLowerCase();
+      const n = prNo(r);
+      const hay = [r.title, r.summary, r.module, r.repo, r.date, n > 0 ? "pr " + n : "루틴", n > 0 ? "#" + n : ""]
+        .join(" ").toLowerCase();
       return hay.includes(q);
     }
 
@@ -339,14 +360,14 @@
         <article class="card">
           <div class="card-top">
             <span class="repo-tag">${esc(r.repo)}</span>
-            <span class="pr-tag">PR #${esc(r.pr)}</span>
+            <span class="pr-tag">${prLabel(r)}</span>
             <span class="module-tag">${esc(r.module)}</span>
           </div>
           <h3 class="card-title"><a href="${esc(r.path)}">${esc(r.title)}</a></h3>
           <p class="card-summary">${esc(r.summary)}</p>
           <div class="card-foot">
             <a class="card-cta" href="${esc(r.path)}">리포트 열기 →</a>
-            <a class="card-src" href="${esc(r.prUrl)}" target="_blank" rel="noopener">GitHub PR #${esc(r.pr)} ↗</a>
+            ${sourceLink(r)}
           </div>
         </article>`;
     }
@@ -356,7 +377,7 @@
       const q = qEl.value.trim().toLowerCase();
       const shown = reports
         .filter(r => matches(r, q))
-        .sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.pr || 0) - (a.pr || 0));
+        .sort((a, b) => (b.date || "").localeCompare(a.date || "") || prNo(b) - prNo(a));
 
       metaEl.textContent = q || activeRepo !== "전체"
         ? `전체 ${reports.length}건 중 ${shown.length}건 표시`
