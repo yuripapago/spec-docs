@@ -477,9 +477,11 @@ article a:hover { text-decoration-color: var(--accent); }
 @media (max-width: 520px) {
   .flow-tier { gap: 9px; }
   .flow-tier[data-count="1"] .flow-node { flex: 1 1 auto; }
-  .node-kicker { font-size: 0.55rem; }
-  .node-title { font-size: 0.68rem; }
-  .node-sub { font-size: 0.61rem; }
+  .flow-node { padding: 9px 6px 10px; }
+  .node-kicker { font-size: 0.56rem; }
+  .node-title { font-size: 0.72rem; }
+  .node-sub { font-size: 0.64rem; }
+  .figure-controls .btn-run { width: 100%; }
   .inspector-edge { margin-left: 0; width: 100%; text-align: left; }
 }
 
