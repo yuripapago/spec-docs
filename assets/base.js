@@ -48,9 +48,13 @@
 
   window.SpecTheme = { get: read, set: set, apply: apply, wire: wire };
 
+  function boot() {
+    wire(document);
+  }
+
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () { apply(read()); });
+    document.addEventListener("DOMContentLoaded", boot);
   } else {
-    apply(read());
+    boot();
   }
 })();

@@ -165,7 +165,7 @@ article a:hover { text-decoration-color: var(--accent); }
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 42px;
+  gap: 52px;
   padding: 3px 0;
 }
 
@@ -466,7 +466,7 @@ article a:hover { text-decoration-color: var(--accent); }
 
 @media (max-width: 720px) {
   .figure { padding: 15px 13px 14px; }
-  .flow-graph { gap: 34px; }
+  .flow-graph { gap: 40px; }
   .flow-tier { gap: 12px; }
   .flow-node { padding: 9px 7px 10px; }
   .node-title { font-size: 0.71rem; }
