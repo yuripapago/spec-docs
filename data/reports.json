@@ -9,6 +9,17 @@
   "path" : "2026-11-29/pr-82-config-review-fixes-list-base-commit-propagation.html",
   "prUrl" : "https://github.com/yuripapago/arch-tech/pull/82"
 }, {
+  "date" : "2026-11-29",
+  "repo" : "arch-tech",
+  "pr" : 0,
+  "kind" : "topic",
+  "topic" : "쉐도우diff 모듈",
+  "module" : "arch-shadow-diff",
+  "title" : "쉐도우diff 모듈 전체 흐름 — 레거시 그림자 비교부터 안전 전환까지",
+  "summary" : "레거시 처리 결과와 신규가 그림자로 처리한 결과를 eventId로 맞대 비교하고, 차이가 0일 때만 전환해요",
+  "path" : "2026-11-29/topic-shadow-diff-flow.html",
+  "repoUrl" : "https://github.com/yuripapago/arch-tech"
+}, {
   "date" : "2026-11-28",
   "repo" : "spring-ai-ops",
   "pr" : 138,
