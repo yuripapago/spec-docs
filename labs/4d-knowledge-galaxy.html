@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<meta name="theme-color" content="#060914" />
+<title>4D 지식 우주 · Knowledge Galaxy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#060914;
+    --ink:#e9eeff;
+    --muted:#8b9cc4;
+    --dim:#5f6d8f;
+    --line:rgba(140,170,255,.15);
+    --panel:rgba(9,14,28,.62);
+    --panel-strong:rgba(8,12,24,.86);
+    --cyan:#4fd8ff;
+    --violet:#b8a6ff;
+    --amber:#ffb84d;
+    --arch:#5b9dff;
+    --ai:#c07bff;
+    --infra:#2fd6b4;
+    --rag:#ff7fa3;
+    --retired:#77839c;
+    --ease:cubic-bezier(.22,.61,.36,1);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic","WenQuanYi Zen Hei",sans-serif;
+    -webkit-font-smoothing:antialiased; overflow:hidden;
+    overscroll-behavior:none; touch-action:none;
+  }
+  #scene{position:fixed; inset:0; display:block; width:100%; height:100%; touch-action:none; cursor:grab}
+  #scene:active{cursor:grabbing}
+  #scene.pointing{cursor:pointer}
+
+  /* 배경 그라디언트 비네트 */
+  .vignette{
+    position:fixed; inset:0; pointer-events:none; z-index:1;
+    background:
+      radial-gradient(120% 90% at 50% 40%, rgba(20,40,90,.22) 0%, rgba(6,9,20,0) 55%),
+      radial-gradient(80% 70% at 50% 120%, rgba(0,0,0,.75) 0%, rgba(0,0,0,0) 60%);
+  }
+
+  /* ── 라벨 ── */
+  #labels{position:fixed; inset:0; z-index:2; pointer-events:none; overflow:hidden}
+  .label{
+    position:absolute; left:0; top:0; display:flex; align-items:center; gap:5px;
+    white-space:nowrap; font-size:11.5px; font-weight:500; color:#d3e0ff;
+    letter-spacing:.01em; transform-origin:center;
+    text-shadow:0 0 10px rgba(6,10,24,.95), 0 0 22px rgba(6,10,24,.8);
+    transition:color .18s linear; will-change:transform,opacity;
+  }
+  .label .dotmark{width:3px;height:3px;border-radius:50%;background:currentColor;opacity:.55;flex:none}
+  .label.hub{
+    font-size:13px; font-weight:700; letter-spacing:-.01em; color:#eef3ff; gap:7px;
+  }
+  .label.hub .label-meta{
+    font-size:10px; font-weight:500; color:var(--muted); letter-spacing:0;
+    padding-left:7px; border-left:1px solid rgba(150,180,255,.28);
+  }
+  .label.hot{color:#fff}
+  .label .chip{
+    font-size:9px; font-weight:700; letter-spacing:.06em; color:#b9c2d6;
+    border:1px solid rgba(150,165,195,.45); border-radius:4px; padding:0 4px; line-height:14px;
+  }
+
+  /* ── HUD 공통 ── */
+  .hud{position:fixed; z-index:3; pointer-events:none}
+  .panel{
+    background:var(--panel); border:1px solid var(--line); border-radius:16px;
+    backdrop-filter:blur(16px) saturate(140%); -webkit-backdrop-filter:blur(16px) saturate(140%);
+    box-shadow:0 20px 60px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.05);
+  }
+
+  /* 좌상단 타이틀 */
+  #titleBlock{top:22px; left:24px; max-width:min(380px, 52vw)}
+  .eyebrow{
+    font-size:9.5px; letter-spacing:.34em; text-transform:uppercase; color:#7f93c4;
+    font-weight:700; display:flex; align-items:center; gap:8px;
+  }
+  .eyebrow::before{content:""; width:14px; height:1px; background:linear-gradient(90deg,var(--cyan),transparent)}
+  h1{
+    margin:6px 0 4px; font-size:24px; font-weight:800; letter-spacing:-.03em; line-height:1.15;
+    background:linear-gradient(100deg,#ffffff 12%,#9fd3ff 52%,#c7b4ff 92%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .hud-sub{margin:0; font-size:11.5px; color:var(--muted); letter-spacing:.01em}
+  .hud-hints{display:flex; flex-wrap:wrap; gap:5px 10px; margin-top:11px}
+  .hud-hints span{
+    font-size:10px; color:#93a5cc; display:inline-flex; align-items:center; gap:4px;
+  }
+  .hud-hints span::before{content:""; width:3px;height:3px;border-radius:50%;background:rgba(120,160,255,.65)}
+  .lod-pill{
+    margin-top:13px; display:inline-flex; align-items:center; gap:7px;
+    font-size:10.5px; font-weight:600; color:#cfe3ff; padding:5px 11px 5px 9px;
+    border:1px solid rgba(120,170,255,.3); border-radius:99px;
+    background:rgba(30,60,120,.32);
+  }
+  .lod-pill i{width:5px;height:5px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan);animation:blip 2.4s infinite}
+  @keyframes blip{0%,100%{opacity:1}50%{opacity:.35}}
+
+  /* 우상단 범례 */
+  #legend{top:22px; right:24px; width:236px; padding:14px 15px 13px; pointer-events:auto;
+    transition:opacity .22s var(--ease), transform .26s var(--ease)}
+  body.card-open #legend{opacity:0; transform:translateX(12px); pointer-events:none}
+  .legend-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:11px}
+  .legend-head b{font-size:11px; letter-spacing:.18em; text-transform:uppercase; color:#9fb2d8; font-weight:700}
+  #legendClose{display:none}
+  .legend-group+.legend-group{margin-top:11px; padding-top:11px; border-top:1px solid rgba(140,170,255,.12)}
+  .legend-title{font-size:9.5px; letter-spacing:.18em; text-transform:uppercase; color:var(--dim); margin-bottom:7px; font-weight:700}
+  .legend-row{display:flex; align-items:center; gap:9px; font-size:11px; color:#b9c8e8; padding:2.5px 0}
+  .sw-line{width:24px; height:0; border-top:2px solid var(--violet); flex:none; border-radius:2px}
+  .sw-line.extends{border-top-color:var(--cyan); box-shadow:0 0 9px rgba(79,216,255,.75)}
+  .sw-line.supersedes{border-top-style:dashed; border-top-color:var(--amber); box-shadow:0 0 9px rgba(255,184,77,.6)}
+  .sw-line.uses{box-shadow:0 0 9px rgba(184,166,255,.55)}
+  .sw-dot{width:9px;height:9px;border-radius:50%;flex:none}
+  .sw-dot.active{background:#eaf1ff; box-shadow:0 0 10px rgba(200,225,255,.9)}
+  .sw-dot.retired{background:rgba(119,131,156,.55); border:1px solid rgba(160,175,205,.5)}
+  .cluster-chip{
+    display:flex; align-items:center; gap:8px; width:100%; text-align:left;
+    background:transparent; border:1px solid transparent; border-radius:9px;
+    color:#c3d1ee; font-family:inherit; font-size:11.5px; font-weight:500;
+    padding:6px 8px; cursor:pointer; transition:background .16s, border-color .16s, color .16s;
+  }
+  .cluster-chip:hover{background:rgba(130,175,255,.10); border-color:rgba(140,175,255,.22); color:#fff}
+  .cluster-chip[aria-pressed="true"]{background:rgba(130,175,255,.16); border-color:rgba(160,195,255,.38); color:#fff}
+  .cluster-chip .cc-dot{width:8px;height:8px;border-radius:50%;flex:none;box-shadow:0 0 9px currentColor}
+  .cluster-chip .cc-name{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .cluster-chip .cc-count{font-size:10px; color:var(--dim); font-variant-numeric:tabular-nums}
+  .legend-btn{
+    margin-top:11px; width:100%; padding:7px 10px; border-radius:9px; cursor:pointer;
+    background:rgba(120,170,255,.12); border:1px solid rgba(140,180,255,.26);
+    color:#cfe0ff; font-family:inherit; font-size:11px; font-weight:600; transition:.16s;
+  }
+  .legend-btn:hover{background:rgba(120,170,255,.2); color:#fff}
+  #legendToggle{
+    display:none; position:fixed; top:18px; right:18px; z-index:4;
+    padding:8px 13px; border-radius:11px; cursor:pointer; font-family:inherit;
+    font-size:11.5px; font-weight:600; color:#d3e2ff;
+    background:var(--panel); border:1px solid var(--line);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+  }
+
+  /* ── 노드 카드 ── */
+  #card{
+    position:fixed; z-index:5; top:22px; right:24px; width:322px;
+    max-height:calc(100vh - 168px); overflow:auto; padding:18px 18px 16px;
+    background:var(--panel-strong); border:1px solid rgba(140,175,255,.2); border-radius:18px;
+    backdrop-filter:blur(20px) saturate(150%); -webkit-backdrop-filter:blur(20px) saturate(150%);
+    box-shadow:0 30px 80px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.06);
+    opacity:0; transform:translateX(18px) scale(.985); pointer-events:none;
+    transition:opacity .26s var(--ease), transform .3s var(--ease);
+    scrollbar-width:thin;
+  }
+  #card.open{opacity:1; transform:none; pointer-events:auto}
+  #card::-webkit-scrollbar{width:6px}
+  #card::-webkit-scrollbar-thumb{background:rgba(140,175,255,.25); border-radius:9px}
+  .card-top{display:flex; align-items:flex-start; justify-content:space-between; gap:10px}
+  .card-kicker{display:flex; align-items:center; gap:7px; font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:700}
+  .card-kicker .kdot{width:6px;height:6px;border-radius:50%;box-shadow:0 0 9px currentColor}
+  #cardClose{
+    flex:none; width:24px;height:24px; border-radius:8px; cursor:pointer; line-height:1;
+    background:rgba(255,255,255,.05); border:1px solid rgba(150,180,255,.18); color:#a8b8d8;
+    font-size:14px; font-family:inherit;
+  }
+  #cardClose:hover{background:rgba(255,255,255,.1); color:#fff}
+  #cardTitle{margin:9px 0 0; font-size:19px; font-weight:800; letter-spacing:-.02em; line-height:1.25; word-break:break-word}
+  .card-meta{display:flex; flex-wrap:wrap; align-items:center; gap:7px; margin-top:9px; font-size:11px; color:var(--muted)}
+  .badge{display:inline-flex; align-items:center; gap:5px; font-size:10px; font-weight:700; padding:2.5px 8px; border-radius:99px; letter-spacing:.02em}
+  .badge.active{color:#a9f0d8; background:rgba(47,214,180,.13); border:1px solid rgba(47,214,180,.34)}
+  .badge.retired{color:#b6bfd2; background:rgba(119,131,156,.16); border:1px solid rgba(150,165,195,.3)}
+  .badge.born{color:#ffe4b0; background:rgba(255,184,77,.13); border:1px solid rgba(255,184,77,.34)}
+  .card-summary{margin:13px 0 0; font-size:12.5px; line-height:1.72; color:#c2d0ea}
+  .card-sect{margin-top:15px; padding-top:13px; border-top:1px solid rgba(140,170,255,.12)}
+  .card-sect h3{margin:0 0 8px; font-size:9.5px; letter-spacing:.18em; text-transform:uppercase; color:var(--dim); font-weight:700}
+  .rel-row{display:flex; align-items:center; gap:8px; padding:3px 0; font-size:11.5px; color:#b9c8e8}
+  .rel-row .t{
+    flex:none; font-size:8.5px; font-weight:800; letter-spacing:.08em; padding:2px 6px; border-radius:5px;
+    border:1px solid currentColor; opacity:.9;
+  }
+  .t.extends{color:var(--cyan)} .t.uses{color:var(--violet)} .t.supersedes{color:var(--amber)}
+  .rel-row .rel-name{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .rel-row.ghost{color:var(--dim); font-size:11px}
+  .child-list{display:flex; flex-wrap:wrap; gap:5px}
+  .child-list span{
+    font-size:10.5px; padding:3px 8px; border-radius:6px; color:#b4c4e4;
+    background:rgba(120,160,255,.09); border:1px solid rgba(130,165,255,.16);
+  }
+
+  /* ── 4D 시간 슬라이더 ── */
+  #timebar{
+    position:fixed; z-index:4; left:50%; bottom:22px; transform:translateX(-50%);
+    width:min(780px, calc(100vw - 48px)); padding:13px 18px 12px;
+    display:flex; align-items:center; gap:15px; pointer-events:auto;
+    background:var(--panel); border:1px solid var(--line); border-radius:18px;
+    backdrop-filter:blur(18px) saturate(140%); -webkit-backdrop-filter:blur(18px) saturate(140%);
+    box-shadow:0 24px 70px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  #play{
+    flex:none; width:40px;height:40px; border-radius:13px; cursor:pointer;
+    display:grid; place-items:center; font-family:inherit; font-size:12px; color:#0a1020;
+    background:linear-gradient(150deg,#bfe9ff,#7cc2ff 55%,#a894ff);
+    border:none; box-shadow:0 6px 20px rgba(110,180,255,.35); transition:transform .16s, box-shadow .16s;
+  }
+  #play:hover{transform:translateY(-1px); box-shadow:0 10px 26px rgba(110,180,255,.5)}
+  #play.playing{background:linear-gradient(150deg,#ffe0b8,#ffc078 55%,#ff9d6b); box-shadow:0 6px 20px rgba(255,180,110,.35)}
+  .tl{flex:1; min-width:0}
+  .tl-head{display:flex; align-items:baseline; gap:8px; margin-bottom:7px}
+  #dayLabel{font-size:14px; font-weight:800; letter-spacing:-.01em; font-variant-numeric:tabular-nums}
+  #dayLabel .wd{font-size:11px; font-weight:500; color:var(--muted); margin-left:3px}
+  .tl-range{font-size:9.5px; letter-spacing:.16em; color:var(--dim); font-weight:700; margin-left:auto}
+  .tl-cnt{display:none; font-size:10px; font-weight:600; color:var(--muted); margin-left:auto; white-space:nowrap}
+  .tl-cnt b{color:#dfe8ff}
+  .range-wrap{position:relative; padding:2px 0}
+  input[type=range]{
+    -webkit-appearance:none; appearance:none; width:100%; height:16px; background:transparent;
+    cursor:pointer; display:block; margin:0;
+  }
+  input[type=range]::-webkit-slider-runnable-track{
+    height:5px; border-radius:99px;
+    background:linear-gradient(90deg, rgba(79,216,255,.95) 0%, rgba(184,166,255,.95) var(--p,100%),
+      rgba(255,255,255,.10) var(--p,100%), rgba(255,255,255,.10) 100%);
+  }
+  input[type=range]::-moz-range-track{height:5px;border-radius:99px;background:rgba(255,255,255,.10)}
+  input[type=range]::-moz-range-progress{height:5px;border-radius:99px;background:linear-gradient(90deg,#4fd8ff,#b8a6ff)}
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:15px;height:15px; margin-top:-5px; border-radius:50%;
+    background:#fff; border:none;
+    box-shadow:0 0 0 3px rgba(79,216,255,.22), 0 0 16px rgba(120,200,255,.85);
+  }
+  input[type=range]::-moz-range-thumb{
+    width:15px;height:15px;border:none;border-radius:50%;background:#fff;
+    box-shadow:0 0 0 3px rgba(79,216,255,.22), 0 0 16px rgba(120,200,255,.85);
+  }
+  .ticks{position:relative; height:13px; margin-top:3px}
+  .ticks i{position:absolute; top:0; width:1px; height:4px; background:rgba(150,180,255,.22)}
+  .ticks b{
+    position:absolute; top:4px; transform:translateX(-50%); font-size:9px; font-weight:600;
+    color:#5d6c8c; font-family:"JetBrains Mono",monospace; letter-spacing:0;
+  }
+  .counts{display:flex; flex-direction:column; gap:5px; flex:none; padding-left:4px}
+  .cnt{display:flex; align-items:center; gap:6px; font-size:10.5px; color:var(--muted); font-weight:600}
+  .cnt b{font-variant-numeric:tabular-nums; color:#dfe8ff; font-size:11.5px; font-weight:800; min-width:14px; text-align:right}
+  .cnt i{width:5px;height:5px;border-radius:50%;flex:none}
+  .cnt.active i{background:#8ff0d2; box-shadow:0 0 8px rgba(143,240,210,.9)}
+  .cnt.retired i{background:rgba(150,165,195,.7)}
+
+  /* 로딩 */
+  #boot{
+    position:fixed; inset:0; z-index:20; display:grid; place-items:center; background:var(--bg);
+    transition:opacity .7s var(--ease); font-size:11px; letter-spacing:.3em; color:#6f81a8;
+    text-transform:uppercase;
+  }
+  #boot.done{opacity:0; pointer-events:none}
+
+  @media (max-width:900px){
+    #titleBlock{top:16px; left:16px; max-width:62vw}
+    h1{font-size:19px}
+    .hud-hints{display:none}
+    .hud-sub{font-size:10px; max-width:calc(100vw - 140px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+    .lod-pill{margin-top:9px; font-size:9.5px}
+    #legend{display:none}
+    #legend.open{display:block; top:58px; right:16px; width:min(236px, calc(100vw - 32px))}
+    #legend.open #legendClose{display:block; background:none;border:none;color:#8fa1c4;font-size:16px;cursor:pointer;font-family:inherit}
+    #legendToggle{display:block}
+    #card{
+      top:auto; left:12px; right:12px; bottom:88px; width:auto; max-height:44vh;
+      transform:translateY(26px); border-radius:18px;
+    }
+    #card.open{transform:none}
+    #timebar{bottom:12px; width:calc(100vw - 24px); padding:10px 12px; gap:10px; border-radius:16px}
+    #play{width:34px;height:34px;border-radius:11px}
+    .tl-head{margin-bottom:5px}
+    #dayLabel{font-size:12.5px}
+    .tl-range{display:none}
+    .tl-cnt{display:inline; font-size:9.5px}
+    .counts{flex-direction:row; gap:9px; padding-left:0}
+    .cnt{font-size:9.5px} .cnt b{font-size:10.5px}
+    .ticks b{font-size:8px}
+  }
+  @media (max-width:520px){
+    .counts{display:none}
+    .ticks b:nth-child(even){display:none}
+    #titleBlock{max-width:calc(100vw - 130px)}
+    .eyebrow{font-size:8.5px; letter-spacing:.24em}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .lod-pill i{animation:none}
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div class="vignette"></div>
+<div id="labels"></div>
+
+<header class="hud" id="titleBlock">
+  <div class="eyebrow">Knowledge Galaxy · 4D</div>
+  <h1>4D 지식 우주</h1>
+  <p class="hud-sub">yuripapago 기술 지식 그래프 · 11-10 → 11-30</p>
+  <div class="hud-hints">
+    <span>드래그 회전</span><span>휠·핀치 줌</span><span>별 클릭 = 상세</span><span>Space 재생</span>
+  </div>
+  <div class="lod-pill"><i></i><span id="lodText">관측 모드 · 은하 개요</span></div>
+</header>
+
+<button id="legendToggle" aria-label="범례 열기">범례 · 클러스터</button>
+
+<aside class="hud panel" id="legend">
+  <div class="legend-head">
+    <b>범례</b>
+    <button id="legendClose" aria-label="범례 닫기">×</button>
+  </div>
+  <div class="legend-group">
+    <div class="legend-title">관계</div>
+    <div class="legend-row"><span class="sw-line extends"></span>EXTENDS · 구체화</div>
+    <div class="legend-row"><span class="sw-line supersedes"></span>SUPERSEDES · 대체</div>
+    <div class="legend-row"><span class="sw-line uses"></span>USES · 의존</div>
+  </div>
+  <div class="legend-group">
+    <div class="legend-title">상태</div>
+    <div class="legend-row"><span class="sw-dot active"></span>활성 지식</div>
+    <div class="legend-row"><span class="sw-dot retired"></span>폐기 · 대체됨</div>
+  </div>
+  <div class="legend-group">
+    <div class="legend-title">클러스터 · 눌러서 확대</div>
+    <div id="clusterChips"></div>
+  </div>
+  <button class="legend-btn" id="btnOverview">전체 보기</button>
+</aside>
+
+<aside id="card" role="dialog" aria-live="polite" aria-label="지식 노드 상세"></aside>
+
+<footer id="timebar">
+  <button id="play" aria-label="시간 재생">▶</button>
+  <div class="tl">
+    <div class="tl-head">
+      <span id="dayLabel">11-30 <span class="wd">월</span></span>
+      <span class="tl-range">시작 11-10</span>
+      <span class="tl-cnt" id="tlCnt">활성 26 · 폐기 3</span>
+    </div>
+    <div class="range-wrap">
+      <input id="slider" type="range" min="0" max="20" step="1" value="20" aria-label="시간 슬라이더" />
+    </div>
+    <div class="ticks" id="ticks"></div>
+  </div>
+  <div class="counts">
+    <div class="cnt active"><i></i>활성 <b id="cntActive">0</b></div>
+    <div class="cnt retired"><i></i>폐기 <b id="cntRetired">0</b></div>
+  </div>
+</footer>
+
+<div id="boot">불러오는 중</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ─────────────────────────────────────────────────────────────
+   데이터 — 실제 프로젝트 개념 기반(민감 정보·개인정보 없음)
+   좌표는 의미 공간: 클러스터 중심 + 오프셋 o[dx,dy,dz]
+   ───────────────────────────────────────────────────────────── */
+const CLUSTERS = [
+  { id:'arch',  name:'아키텍처 모듈', sub:'arch-tech · Spring Modulith · 모듈 스타터', color:0x5b9dff, pos:[-82, 20, -26] },
+  { id:'ai',    name:'AI Ops 에이전트', sub:'spring-ai-ops · Spring AI 2.0',        color:0xc07bff, pos:[ 74, 34, -58] },
+  { id:'infra', name:'인프라 · 시크릿', sub:'맥 스튜디오 · Infisical · BetterStack', color:0x2fd6b4, pos:[-48, -44, 42] },
+  { id:'rag',   name:'문서 RAG',        sub:'약관 PDF · LlamaParse · Qdrant',        color:0xff7fa3, pos:[ 60,  -4,  80] }
+];
+
+const NODES = [
+  /* ① 아키텍처 모듈 ───────────────────────────────────── */
+  { id:'arch-api', name:'arch-api', cluster:'arch', o:[24,8,-8], created:'11-14',
+    summary:'config·payment·traffic·queue·outbox·trace 도메인을 패키지로 격리한 Spring Modulith 단일 서버(:8085). Swagger UI와 Redis 대기열을 함께 진다.' },
+  { id:'arch-token-admin', name:'arch-token-admin', cluster:'arch', o:[-20,15,8], created:'11-13',
+    summary:'RestClient 토큰 자동 주입(401 1회 재시도)·AES-256-GCM 암호화·만료 전 스케줄러·파트너별 점검 모드(:8090).' },
+  { id:'arch-resilience-client', name:'arch-resilience-client', cluster:'arch', o:[-4,-23,-8], created:'11-13',
+    summary:'Resilience4j 2.4.0 리플렉션 핫스왑·결제 게이트웨이 시뮬레이터·SSE 대시보드(:8092). 503/429는 서킷에서 제외한다.' },
+  { id:'arch-outbox-starter', name:'arch-outbox-starter', cluster:'arch', o:[32,26,-8], created:'11-14',
+    summary:'spring-modulith-events + PostgreSQL event_publication 기반 아웃박스. 복구 스케줄러·DLQ·멱등성 가드, payload 100만 자 상한.' },
+  { id:'arch-feature-edge', name:'arch-feature-edge', cluster:'arch', o:[2,38,5], created:'11-14',
+    summary:'MurmurHash3 카나리·자동 킬스위치 3단 루프·JDBC/Kafka 동기화에 구A→신B 엣지 프록시까지(:8088).' },
+  { id:'arch-trace-starter', name:'arch-trace-starter', cluster:'arch', o:[-30,28,1], created:'11-14',
+    summary:'W3C traceparent 전파·HikariDataSource 프록시로 N+1·슬로우 쿼리 포착·/trace-admin.html 워터폴·TraceRedactor 마스킹.' },
+  { id:'arch-mcp-server', name:'arch-mcp-server', cluster:'arch', o:[-44,2,-3], created:'11-14',
+    summary:'Spring AI 2.0 Read-Only MCP 서버 — 4묶음 9종 툴·/mcp·/sse, RequestBudget 동시 조회와 응답 4MB 상한(:8095).' },
+  { id:'arch-hexagonal', name:'arch-hexagonal', cluster:'arch', o:[-32,-26,-7], created:'11-18',
+    summary:'주문 예제를 자동차 보험 도메인으로 옮긴 헥사고날 PoC — adapter/in·adapter/out 분리, ArchUnit 7규칙·테스트 178건.' },
+  { id:'arch-shadow-diff', name:'arch-shadow-diff', cluster:'arch', o:[-2,-38,6], created:'11-21',
+    summary:'레거시 Kafka 컨슈머 이전 전 Shadow Diff 검증 — 신규 프로세서는 기록만 하고 ShadowLogDiffAnalyzer가 차이를 판정한다(:8094).' },
+  { id:'arch-logtrace-starter', name:'arch-logtrace-starter', cluster:'arch', o:[30,-28,2], created:'11-28',
+    summary:'HTTP Req/Res 감사 로깅 스타터 — 요청당 AUDIT_HTTP JSON 1줄, Bounded 8KB Tee, ALL/SAMPLED_GET/ERRORS_ONLY 모드.' },
+  { id:'kafka-legacy', name:'구버전 Kafka fanout PoC', cluster:'arch', o:[44,-2,-2], created:'11-13', deprecated:'11-21',
+    supersededBy:'arch-shadow-diff',
+    summary:'레거시 단일 컨슈머 fanout PoC. 컨슈머 이전 검증(Shadow Diff)으로 역할이 넘어가며 폐기됐다.' },
+
+  /* ② AI Ops 에이전트 ─────────────────────────────────── */
+  { id:'spring-ai-ops', name:'spring-ai-ops', cluster:'ai', o:[8,22,-8], created:'11-14',
+    summary:'MCP 클라이언트 기반 온콜 오케스트레이터 — Pull 스캔·Push 웹훅·자연어 질의 3입구와 1파이프라인(:8096).' },
+  { id:'cc-worker', name:'cc-worker', cluster:'ai', o:[-25,-5,8], created:'11-16',
+    summary:'Claude Code CLI 워커(:8098) — JobMode.PERF_PLAN·실행별 격리망에서 부하테스트 계획을 만들고 k6를 돌린다.' },
+  { id:'ops-ai-chat', name:'Ops AI 챗 v2', cluster:'ai', o:[17,-17,-8], created:'11-24',
+    summary:'SSE 스트리밍 사내 온콜·지식·QA 봇. tool_loop 기본에 범용 opsApiCall 툴 + SKILL.md로 툴을 늘리지 않고 확한다.' },
+  { id:'llm-wiki', name:'llm-wiki', cluster:'ai', o:[-20,34,-8], created:'11-26',
+    summary:'Git 레포를 정본으로 두는 LLM 위키 — 실시간 3종 수집과 야간 03:00 스캔/03:30 Lint가 PG 큐를 거쳐 페이지를 쓴다.' },
+  { id:'spec-report', name:'Spec Report', cluster:'ai', o:[-39,-17,5], created:'11-29',
+    summary:'PR에서 확정된 스펙 변경을 날짜별 HTML 리포트로 생성하고 아카이브로 묶는 파이프라인(spec-docs).' },
+  { id:'ai-test', name:'AI 테스트 스튜디오', cluster:'ai', o:[20,-34,1], created:'11-25',
+    summary:'k6 통합·위험 배지 게이트·qa-sim 격리 시나리오로 AI 응답 품질을 시험하는 스튜디오. 실행 중 LLM 호출 0회.' },
+  { id:'knowledge-hub', name:'팀 지식 허브', cluster:'ai', o:[39,17,-3], created:'11-15',
+    summary:'챗봇 UI 없는 무상태 중앙 MCP 지식 허브(:8097) — Frontmatter 청킹·Blue/Green alias·docUpdatedAt 메타만 반환.' },
+
+  /* ③ 인프라 · 시크릿 ─────────────────────────────────── */
+  { id:'mac-studio', name:'Mac Studio', cluster:'infra', o:[-14,19,-8], created:'11-14',
+    summary:'M2 Max 96GB 맥 스튜디오(OrbStack) — 전 서비스·self-hosted 러너·통합 포털이 이 한 대 위에서 돈다.' },
+  { id:'infisical', name:'Infisical', cluster:'infra', o:[14,-19,8], created:'11-17',
+    summary:'Universal Auth 기반 시크릿 매니저로 통일 — prod 26개 시크릿을 ci/infisical-env.sh로 주입한다.' },
+  { id:'sops-age', name:'SOPS+age', cluster:'infra', o:[-43,8,-8], created:'11-15', deprecated:'11-17',
+    supersededBy:'infisical',
+    summary:'레포별 age 암호문으로 시크릿을 관리하던 방식. 다중 키·빈 암호문 문제가 반복돼 Infisical로 대체됐다.' },
+  { id:'synology-nas', name:'Synology NAS', cluster:'infra', o:[-9,-37,5], created:'11-10', deprecated:'11-14',
+    supersededBy:'mac-studio',
+    summary:'이전 실행 서버. 포트 충돌과 구파일 정리를 거쳐 맥 스튜디오로 이전하며 폐기됐다.' },
+  { id:'betterstack', name:'BetterStack', cluster:'infra', o:[43,-8,1], created:'11-13',
+    summary:'로그 SaaS — ClickHouse(id=560584) 읽기 전용 연결로 서버 로그를 직접 조회하는 진단 경로.' },
+  { id:'portal', name:'통합 포털 :80', cluster:'infra', o:[9,37,-3], created:'11-15',
+    summary:'Nginx 한 포트에 전 어드민을 iframe 메뉴로 묶은 포털 — 경로별 프록시와 ?view= URL 복원.' },
+
+  /* ④ 문서 RAG ────────────────────────────────────────── */
+  { id:'rag-studio', name:'arch-rag-studio', cluster:'rag', o:[-24,4,-8], created:'11-12',
+    summary:'좌 PDF BBox 오버레이·우 조항 카드 2-Pane 검수 스튜디오 — 신호등 판정과 임시저장→검수확정→색인 3단 버튼.' },
+  { id:'llamaparse', name:'LlamaParse', cluster:'rag', o:[24,-4,8], created:'11-11',
+    summary:'약관 PDF 1차 파서. 업로드 사전검사(글자 수·분리 자모율·벡터 명령 밀도)로 Fast-Path와 Slow-Path(OCR)를 가른다.' },
+  { id:'qdrant', name:'Qdrant', cluster:'rag', o:[-26,-26,-8], created:'11-11',
+    summary:'조항 1건 = 포인트 1개. RAW/DRAFT/VERIFIED 3단 생명주기와 1:1로 묶어 재색인 비용을 없앤 벡터 저장소.' },
+  { id:'deepdiff', name:'DeepDiff 비교', cluster:'rag', o:[39,-7,5], created:'11-10',
+    summary:'블록 매칭·결정론/시맨틱 이원화 diff·BBox 오버레이로 두 약관을 비교하는 설계. 파싱·검색이 먼저 와서 보류 상태.' },
+  { id:'term-chat', name:'약관 챗봇', cluster:'rag', o:[-13,33,1], created:'11-13',
+    summary:'슬롯 필링 멀티턴 + CitationGuardrail 무환각 답변. 근거가 없으면 내장 추출 폴백 배지를 달아 투명하게 답한다.' }
+];
+
+const EDGES = [
+  /* arch 내부 */
+  ['arch-api','arch-token-admin','USES'],
+  ['arch-api','arch-outbox-starter','USES'],
+  ['arch-api','arch-trace-starter','USES'],
+  ['arch-api','arch-feature-edge','USES'],
+  ['arch-token-admin','arch-resilience-client','USES'],
+  ['arch-mcp-server','arch-api','USES'],
+  ['arch-shadow-diff','arch-api','EXTENDS'],
+  ['arch-hexagonal','arch-api','EXTENDS'],
+  ['arch-logtrace-starter','arch-trace-starter','EXTENDS'],
+  ['kafka-legacy','arch-api','EXTENDS'],
+  ['kafka-legacy','arch-shadow-diff','SUPERSEDES'],
+  /* ai 내부 */
+  ['spring-ai-ops','cc-worker','USES'],
+  ['spring-ai-ops','knowledge-hub','USES'],
+  ['ops-ai-chat','spring-ai-ops','EXTENDS'],
+  ['ai-test','cc-worker','USES'],
+  ['llm-wiki','knowledge-hub','EXTENDS'],
+  ['spec-report','llm-wiki','USES'],
+  /* infra 내부 */
+  ['portal','mac-studio','USES'],
+  ['infisical','mac-studio','USES'],
+  ['betterstack','mac-studio','USES'],
+  ['sops-age','infisical','SUPERSEDES'],
+  ['synology-nas','mac-studio','SUPERSEDES'],
+  /* rag 내부 */
+  ['rag-studio','llamaparse','USES'],
+  ['rag-studio','qdrant','USES'],
+  ['term-chat','qdrant','USES'],
+  ['deepdiff','rag-studio','EXTENDS'],
+  ['qdrant','llamaparse','USES'],
+  /* 클러스터 사이 */
+  ['spring-ai-ops','arch-mcp-server','USES'],
+  ['knowledge-hub','qdrant','USES'],
+  ['ops-ai-chat','arch-api','USES'],
+  ['rag-studio','portal','USES']
+];
+
+const REL_COLOR = { EXTENDS:0x4fd8ff, USES:0xb8a6ff, SUPERSEDES:0xffb84d };
+const DAY_START = 10, DAY_END = 30, DAY_COUNT = DAY_END - DAY_START + 1;
+const OVERVIEW_TARGET = new THREE.Vector3(0, -2, 0);
+const OVERVIEW_DIR = new THREE.Vector3(20, 74, 208).normalize();
+/** 화면 비율에 맞춰 4개 은하가 모두 들어오는 관측 거리 */
+function overviewPos(){
+  const tanY = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+  const halfW = 116 * layoutScale;                 // 은하 배치 가로 반폭
+  const halfH = 88 * (0.55 + 0.45 * layoutScale);  // 세로 반폭
+  const needW = (halfW + 6) / (tanY * Math.max(0.30, camera.aspect));
+  const needH = (halfH + 6) / tanY;
+  const dist = Math.max(208, Math.min(Math.max(needW, needH), 620));
+  return OVERVIEW_DIR.clone().multiplyScalar(dist).add(OVERVIEW_TARGET);
+}
+const LOD_FAR = 142, LOD_NEAR = 99;   // 클러스터 거리 기준 시맨틱 줌 구간
+const LOD_LABEL_FAR = 132, LOD_LABEL_NEAR = 92;
+const FOCUS_DIST = 100;
+
+const dayIdx = s => {
+  if (!s) return null;
+  const d = parseInt(String(s).split('-')[1], 10);
+  return Math.max(0, Math.min(DAY_COUNT - 1, d - DAY_START));
+};
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+/* ─────────────────────────────────────────────────────────────
+   씬 구성
+   ───────────────────────────────────────────────────────────── */
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:false, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+renderer.setClearColor(0x060914, 1);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x060914, 0.0022);
+
+const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 1, 4000);
+camera.position.copy(new THREE.Vector3(40, 288, 545));
+camera.lookAt(OVERVIEW_TARGET);
+
+const controls = new OrbitControls(camera, canvas);
+controls.target.copy(OVERVIEW_TARGET);
+controls.enableDamping = true;
+controls.dampingFactor = 0.075;
+controls.rotateSpeed = 0.55;
+controls.zoomSpeed = 0.85;
+controls.enablePan = false;
+controls.minDistance = 26;
+controls.maxDistance = 620;
+controls.minPolarAngle = 0.22;
+controls.maxPolarAngle = Math.PI - 0.22;
+controls.autoRotate = false;
+
+/* 별 배경 */
+function starField(count, radiusMin, radiusMax, size, opacity, tint){
+  const g = new THREE.BufferGeometry();
+  const pos = new Float32Array(count * 3);
+  const col = new Float32Array(count * 3);
+  const c = new THREE.Color();
+  for (let i = 0; i < count; i++){
+    const r = radiusMin + Math.random() * (radiusMax - radiusMin);
+    const th = Math.random() * Math.PI * 2;
+    const ph = Math.acos(2 * Math.random() - 1);
+    pos[i*3]   = r * Math.sin(ph) * Math.cos(th);
+    pos[i*3+1] = r * Math.cos(ph) * 0.62;
+    pos[i*3+2] = r * Math.sin(ph) * Math.sin(th);
+    c.setHSL(tint + Math.random() * 0.12 - 0.05, 0.35 + Math.random() * 0.3, 0.72 + Math.random() * 0.22);
+    col[i*3] = c.r; col[i*3+1] = c.g; col[i*3+2] = c.b;
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const m = new THREE.PointsMaterial({ size, sizeAttenuation:true, vertexColors:true,
+    transparent:true, opacity, depthWrite:false, blending:THREE.AdditiveBlending, map:glowTex(0.55) });
+  const p = new THREE.Points(g, m);
+  p.frustumCulled = false;
+  return p;
+}
+
+let _glowTex = null;
+function glowTex(soft = 0.42){
+  if (_glowTex && soft === 0.42) return _glowTex;
+  const s = 128;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = s;
+  const ctx = cv.getContext('2d');
+  const grd = ctx.createRadialGradient(s/2, s/2, 0, s/2, s/2, s/2);
+  grd.addColorStop(0.00, 'rgba(255,255,255,1)');
+  grd.addColorStop(soft * 0.42, 'rgba(255,255,255,0.92)');
+  grd.addColorStop(soft * 0.95, 'rgba(255,255,255,0.30)');
+  grd.addColorStop(0.78, 'rgba(255,255,255,0.07)');
+  grd.addColorStop(1.00, 'rgba(255,255,255,0)');
+  ctx.fillStyle = grd;
+  ctx.beginPath(); ctx.arc(s/2, s/2, s/2, 0, Math.PI*2); ctx.fill();
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  if (soft === 0.42) _glowTex = t;
+  return t;
+}
+
+let _ringTex = null;
+function ringTex(){
+  if (_ringTex) return _ringTex;
+  const s = 128;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = s;
+  const ctx = cv.getContext('2d');
+  ctx.strokeStyle = 'rgba(255,255,255,1)';
+  ctx.shadowColor = 'rgba(255,255,255,.9)';
+  ctx.shadowBlur = 10;
+  ctx.lineWidth = 3.2;
+  ctx.beginPath(); ctx.arc(s/2, s/2, s/2 - 9, 0, Math.PI*2); ctx.stroke();
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  _ringTex = t;
+  return t;
+}
+
+scene.add(starField(2200, 420, 1500, 2.4, 0.8, 0.56));
+scene.add(starField(900, 200, 1300, 5.4, 0.30, 0.60));
+scene.add(starField(500, 150, 900, 1.5, 0.55, 0.50));
+
+/* ─────────────────────────────────────────────────────────────
+   노드 · 엣지 구축
+   ───────────────────────────────────────────────────────────── */
+const clusterMap = new Map(CLUSTERS.map(c => [c.id, c]));
+const labelsEl = document.getElementById('labels');
+const nodeMap = new Map();
+const nodeObjs = [];
+const edgeObjs = [];
+const pickables = [];
+
+const sharedGeo = new THREE.PlaneGeometry(1, 1);
+
+for (const c of CLUSTERS){
+  c.center = new THREE.Vector3(...c.pos);
+  c.baseCenter = c.center.clone();
+  c.lod = 0; c.dim = 1; c.members = [];
+  c.colorObj = new THREE.Color(c.color);
+
+  // 성운 헤이즈
+  const haze = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTex(0.5), color: c.color, transparent:true, opacity:0.085,
+    depthWrite:false, blending:THREE.AdditiveBlending
+  }));
+  haze.position.copy(c.center);
+  haze.scale.setScalar(120);
+  scene.add(haze);
+  c.haze = haze;
+
+  // 클러스터를 은하처럼 보이게 하는 성간 먼지(장식용 점)
+  const N = 230;
+  const dg = new THREE.BufferGeometry();
+  const dpos = new Float32Array(N * 3), dcol = new Float32Array(N * 3);
+  const base = new THREE.Color(c.color), tmp = new THREE.Color(), white = new THREE.Color(0xffffff);
+  for (let i = 0; i < N; i++){
+    const r = 3 + Math.pow(Math.random(), 0.62) * 31;
+    const th = Math.random() * Math.PI * 2;
+    dpos[i*3]   = Math.cos(th) * r;
+    dpos[i*3+1] = (Math.random() - 0.5) * r * 0.44;
+    dpos[i*3+2] = Math.sin(th) * r * 0.9;
+    tmp.copy(base).lerp(white, Math.random() * 0.65).multiplyScalar(0.5 + Math.random() * 0.5);
+    dcol[i*3] = tmp.r; dcol[i*3+1] = tmp.g; dcol[i*3+2] = tmp.b;
+  }
+  dg.setAttribute('position', new THREE.BufferAttribute(dpos, 3));
+  dg.setAttribute('color', new THREE.BufferAttribute(dcol, 3));
+  const dust = new THREE.Points(dg, new THREE.PointsMaterial({
+    size: 1.9, sizeAttenuation: true, vertexColors: true, transparent: true, opacity: 0.45,
+    depthWrite: false, blending: THREE.AdditiveBlending, map: glowTex(0.5)
+  }));
+  dust.frustumCulled = false;
+  dust.position.copy(c.center);
+  scene.add(dust);
+  c.dust = dust;
+}
+
+function makeLabel(text, kind, meta){
+  const el = document.createElement('div');
+  el.className = 'label' + (kind === 'hub' ? ' hub' : '');
+  const dot = document.createElement('span');
+  dot.className = 'dotmark';
+  const name = document.createElement('span');
+  name.className = 'label-name';
+  name.textContent = text;
+  el.append(dot, name);
+  if (meta){
+    const m = document.createElement('span');
+    m.className = 'label-meta';
+    m.textContent = meta;
+    el.appendChild(m);
+  }
+  labelsEl.appendChild(el);
+  return el;
+}
+
+function addNode(cfg){
+  const c = clusterMap.get(cfg.cluster);
+  const pos = cfg.kind === 'hub'
+    ? c.center.clone()
+    : c.center.clone().add(new THREE.Vector3(cfg.o[0], cfg.o[1], cfg.o[2]));
+
+  const isHub = cfg.kind === 'hub';
+  const baseColor = new THREE.Color(isHub ? c.color : c.color).lerp(new THREE.Color(0xffffff), isHub ? 0.18 : 0.06);
+
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTex(0.42), color: baseColor, transparent:true, opacity:0,
+    depthWrite:false, blending:THREE.AdditiveBlending
+  }));
+  halo.position.copy(pos);
+  const core = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: glowTex(0.30), color: baseColor.clone().lerp(new THREE.Color(0xffffff), 0.5), transparent:true, opacity:0,
+    depthWrite:false, blending:THREE.AdditiveBlending
+  }));
+  core.position.copy(pos);
+
+  const ring = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: ringTex(), color: baseColor, transparent:true, opacity:0, depthWrite:false,
+    blending:THREE.AdditiveBlending
+  }));
+  ring.position.copy(pos);
+
+  scene.add(halo, core, ring);
+
+  const label = makeLabel(
+    isHub ? c.name : cfg.name,
+    isHub ? 'hub' : 'node',
+    isHub ? '' : ''
+  );
+
+  const node = {
+    ...cfg,
+    kind: isHub ? 'hub' : 'node',
+    pos,
+    clusterObj: c,
+    halo, core, ring, label,
+    appear: 0, flash: 0, dep: 0, op: 0, lodOp: 1, wasIn: false,
+    createdIdx: dayIdx(cfg.created),
+    depIdx: dayIdx(cfg.deprecated),
+    baseColor,
+    retiredColor: new THREE.Color(0x6c7791),
+    hubScale: 1
+  };
+  if (isHub){
+    node.createdIdx = 0;
+    node.created = '11-10';
+    node.summary = c.sub;
+  }
+  c.members.push(node);
+  nodeMap.set(node.id, node);
+  nodeObjs.push(node);
+  halo.userData.node = node;
+  core.userData.node = node;
+  pickables.push(halo, core);
+  return node;
+}
+
+/* 클러스터 대표 별 */
+for (const c of CLUSTERS){
+  const hub = addNode({ id:'hub-' + c.id, name:c.name, cluster:c.id, kind:'hub', created:'11-10',
+    summary:c.sub });
+  // 허브 생성일 = 첫 모듈이 생긴 날
+  const first = Math.min(...NODES.filter(n => n.cluster === c.id).map(n => dayIdx(n.created)));
+  hub.createdIdx = first;
+  hub.created = '11-' + String(DAY_START + first);
+  c.hub = hub;
+}
+for (const cfg of NODES) addNode(cfg);
+
+/* 화면 폭에 따라 은하 내부 간격을 조절(모바일은 좁게) */
+let layoutScale = 1;
+function setLayoutScale(s){
+  if (Math.abs(s - layoutScale) < 0.001) return;
+  layoutScale = s;
+  const yf = 0.55 + 0.45 * s;   // 세로는 가능한 덜 조인다(세로가 긴 화면)
+  for (const c of CLUSTERS){
+    c.center.set(c.baseCenter.x * s, c.baseCenter.y * yf, c.baseCenter.z * s);
+    c.haze.position.copy(c.center);
+    c.dust.position.copy(c.center);
+    c.dust.scale.setScalar(s);
+  }
+  for (const n of nodeObjs){
+    if (n.kind === 'hub') n.pos.copy(n.clusterObj.center);
+    else n.pos.copy(n.clusterObj.center).add(new THREE.Vector3(n.o[0] * s, n.o[1] * s, n.o[2] * s));
+    n.halo.position.copy(n.pos); n.core.position.copy(n.pos); n.ring.position.copy(n.pos);
+  }
+
+  for (const e of edgeObjs){
+    e.line.geometry.dispose();
+    e.line.geometry = new THREE.BufferGeometry().setFromPoints(bowedLine(e.from.pos, e.to.pos));
+    if (e.type === 'SUPERSEDES') e.line.computeLineDistances();
+  }
+}
+
+/* 엣지 */
+function bowedLine(a, b, bow = 0.16){
+  const mid = a.clone().add(b).multiplyScalar(0.5);
+  const dir = b.clone().sub(a);
+  const len = dir.length();
+  const perp = new THREE.Vector3(-dir.y, dir.x, dir.z * 0.6).normalize();
+  const away = mid.clone().normalize();
+  const ctrl = mid.clone().add(perp.multiplyScalar(len * bow * 0.10)).add(away.multiplyScalar(len * bow * 0.16));
+  const curve = new THREE.QuadraticBezierCurve3(a, ctrl, b);
+  return curve.getPoints(28);
+}
+
+for (const [from, to, type] of EDGES){
+  const a = nodeMap.get(from), b = nodeMap.get(to);
+  if (!a || !b) { console.warn('edge skipped', from, to); continue; }
+  const pts = bowedLine(a.pos, b.pos);
+  const geo = new THREE.BufferGeometry().setFromPoints(pts);
+  const mat = new THREE.LineBasicMaterial({
+    color: REL_COLOR[type], transparent:true, opacity:0,
+    depthWrite:false, blending:THREE.AdditiveBlending
+  });
+  const line = new THREE.Line(geo, mat);
+  if (type === 'SUPERSEDES'){
+    const dashed = new THREE.LineDashedMaterial({
+      color: REL_COLOR[type], transparent:true, opacity:0, dashSize:3.4, gapSize:2.6,
+      depthWrite:false, blending:THREE.AdditiveBlending
+    });
+    line.material = dashed;
+    line.computeLineDistances();
+  }
+  scene.add(line);
+  edgeObjs.push({ from:nodeMap.get(from), to:nodeMap.get(to), type, line });
+}
+
+/* ─────────────────────────────────────────────────────────────
+   상태
+   ───────────────────────────────────────────────────────────── */
+const state = {
+  day: DAY_COUNT - 1,
+  playing: false,
+  focus: null,          // 클러스터 id
+  selected: null,       // 노드 id
+  time: 0
+};
+let fly = null;
+
+/* ─────────────────────────────────────────────────────────────
+   UI 헬퍼
+   ───────────────────────────────────────────────────────────── */
+const $ = sel => document.querySelector(sel);
+const elDay = $('#dayLabel'), elSlider = $('#slider'), elPlay = $('#play');
+const elCntActive = $('#cntActive'), elCntRetired = $('#cntRetired'), elTlCnt = $('#tlCnt');
+const elLod = $('#lodText'), elCard = $('#card');
+
+function weekdayOf(idx){
+  const d = new Date(2026, 10, DAY_START + idx);
+  return '일월화수목금토'[d.getDay()];
+}
+function dayString(idx){ return '11-' + String(DAY_START + idx).padStart(2, '0'); }
+
+/* 틱 눈금 */
+(function buildTicks(){
+  const box = $('#ticks');
+  for (let i = 0; i < DAY_COUNT; i++){
+    const p = i / (DAY_COUNT - 1) * 100;
+    const tick = document.createElement('i');
+    tick.style.left = p + '%';
+    box.appendChild(tick);
+    if (i % 5 === 0 || i === DAY_COUNT - 1){
+      const b = document.createElement('b');
+      b.style.left = p + '%';
+      b.textContent = dayString(i).replace('11-', '');
+      box.appendChild(b);
+    }
+  }
+})();
+
+/* 클러스터 칩 */
+(function buildChips(){
+  const box = $('#clusterChips');
+  for (const c of CLUSTERS){
+    const btn = document.createElement('button');
+    btn.className = 'cluster-chip';
+    btn.dataset.id = c.id;
+    btn.setAttribute('aria-pressed', 'false');
+    const hex = '#' + c.color.toString(16).padStart(6, '0');
+    btn.innerHTML = `<span class="cc-dot" style="color:${hex};background:${hex}"></span>
+      <span class="cc-name">${c.name}</span>
+      <span class="cc-count">${NODES.filter(n => n.cluster === c.id).length}</span>`;
+    btn.addEventListener('click', () => focusCluster(c.id));
+    box.appendChild(btn);
+  }
+})();
+
+/* ─────────────────────────────────────────────────────────────
+   카메라 이동
+   ───────────────────────────────────────────────────────────── */
+function flyTo(position, target, dur = 1.15, kind = ''){
+  fly = {
+    fromPos: camera.position.clone(), toPos: position.clone(),
+    fromTarget: controls.target.clone(), toTarget: target.clone(),
+    t: 0, dur, kind
+  };
+}
+function focusCluster(id){
+  const c = clusterMap.get(id);
+  if (!c) return;
+  if (state.focus === id){ overview(); return; }
+  state.focus = id;
+  // 시선을 정면에 가깝게 고정해 어느 은하든 노드가 고르게 펼쳐지게 한다
+  const az = (CLUSTERS.findIndex(x => x.id === id) - 1.5) * 0.12;
+  const dir = new THREE.Vector3(Math.sin(az) * 0.94 + 0.10, 0.34, Math.cos(az) * 0.92).normalize();
+  // 카드가 놓이는 오른쪽(모바일은 아래)을 비워 두고 별이 화면 중심 밖에 서게 한다
+  const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), dir).normalize();
+  const wide = window.innerWidth > 900;
+  const lateral = wide ? right.multiplyScalar(13) : new THREE.Vector3();
+  const raised = wide ? new THREE.Vector3(0, -2, 0) : new THREE.Vector3(0, -15, 0);
+  const dist = wide ? FOCUS_DIST : 114;
+  const to = c.center.clone().add(dir.multiplyScalar(dist)).add(lateral).add(new THREE.Vector3(0, 14, 0));
+  const look = c.center.clone().add(lateral).add(raised);
+  flyTo(to, look, 1.05);
+  syncChips();
+  showClusterCard(c);
+}
+function overview(){
+  state.focus = null;
+  flyTo(overviewPos(), OVERVIEW_TARGET, 1.15, 'overview');
+  syncChips();
+  hideCard();
+}
+function syncChips(){
+  document.querySelectorAll('.cluster-chip').forEach(b => {
+    b.setAttribute('aria-pressed', b.dataset.id === state.focus ? 'true' : 'false');
+  });
+}
+
+/* ─────────────────────────────────────────────────────────────
+   카드
+   ───────────────────────────────────────────────────────────── */
+function nodeName(id){ const n = nodeMap.get(id); return n ? n.name : id; }
+function relRows(node){
+  const out = edgeObjs.filter(e => e.from.id === node.id && e.type !== 'SUPERSEDES');
+  const inn = edgeObjs.filter(e => e.to.id === node.id && e.type !== 'SUPERSEDES');
+  const outSup = edgeObjs.filter(e => e.from.id === node.id && e.type === 'SUPERSEDES');
+  const inSup = edgeObjs.filter(e => e.to.id === node.id && e.type === 'SUPERSEDES');
+  let html = '';
+  if (out.length){
+    html += '<div class="card-sect"><h3>나가는 관계</h3>' + out.map(e =>
+      `<div class="rel-row"><span class="t ${e.type.toLowerCase()}">${e.type}</span>
+       <span class="rel-name">${nodeName(e.to.id)}</span></div>`).join('') + '</div>';
+  }
+  if (inn.length){
+    html += '<div class="card-sect"><h3>들어오는 관계</h3>' + inn.map(e =>
+      `<div class="rel-row"><span class="t ${e.type.toLowerCase()}">${e.type}</span>
+       <span class="rel-name">${nodeName(e.from.id)}</span></div>`).join('') + '</div>';
+  }
+  const superTargets = outSup.length ? outSup.map(e => e.to.id) : (node.supersededBy ? [node.supersededBy] : []);
+  if (superTargets.length){
+    html += '<div class="card-sect"><h3>이 지식을 대체한 것</h3>' + superTargets.map(id =>
+      `<div class="rel-row"><span class="t supersedes">대체</span>
+       <span class="rel-name">${nodeName(id)}</span></div>`).join('') + '</div>';
+  }
+  if (inSup.length){
+    html += '<div class="card-sect"><h3>이 지식이 대체한 것</h3>' + inSup.map(e =>
+      `<div class="rel-row"><span class="t supersedes">이전</span>
+       <span class="rel-name">${nodeName(e.from.id)}</span></div>`).join('') + '</div>';
+  }
+  return html;
+}
+function statusBadge(node){
+  const isRetired = node.depIdx !== null && state.day >= node.depIdx;
+  if (isRetired) return '<span class="badge retired">폐기 · 대체됨</span>';
+  if (node.createdIdx === state.day && node.kind !== 'hub') return '<span class="badge born">오늘 생성</span>';
+  return '<span class="badge active">활성</span>';
+}
+function openCard(node){
+  state.selected = node.id;
+  const c = node.clusterObj;
+  const hex = '#' + c.color.toString(16).padStart(6, '0');
+  const isHub = node.kind === 'hub';
+  const members = c.members.filter(m => m.kind !== 'hub');
+  elCard.innerHTML = `
+    <div class="card-top">
+      <div>
+        <div class="card-kicker"><span class="kdot" style="color:${hex};background:${hex}"></span>${c.name}</div>
+        <h2 id="cardTitle">${isHub ? c.name : node.name}</h2>
+      </div>
+      <button id="cardClose" aria-label="닫기">×</button>
+    </div>
+    <div class="card-meta">
+      ${isHub
+        ? `<span>지식 ${members.length}개</span><span>·</span><span>${c.sub}</span>`
+        : `<span>생성 ${node.created}</span><span>·</span>${statusBadge(node)}`}
+    </div>
+    <p class="card-summary">${isHub ? c.sub + ' 클러스터의 중심 별입니다. 세부 지식은 이 별을 눌러 펼칩니다.'
+      : node.summary}</p>
+    ${isHub
+      ? `<div class="card-sect"><h3>구성 지식</h3><div class="child-list">${
+          members.map(m => `<span>${m.name}</span>`).join('')}</div></div>`
+      : relRows(node)}
+  `;
+  elCard.classList.add('open');
+  document.body.classList.add('card-open');
+  const close = elCard.querySelector('#cardClose');
+  if (close) close.addEventListener('click', hideCard);
+}
+function showClusterCard(c){ openCard(c.hub); }
+function hideCard(){
+  elCard.classList.remove('open');
+  document.body.classList.remove('card-open');
+  state.selected = null;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   시간
+   ───────────────────────────────────────────────────────────── */
+function setDay(idx, fromUser = true){
+  idx = clamp(Math.round(idx), 0, DAY_COUNT - 1);
+  if (idx === state.day && fromUser) { /* 값이 같아도 렌더 갱신 */ }
+  state.day = idx;
+  elSlider.value = String(idx);
+  elSlider.style.setProperty('--p', (idx / (DAY_COUNT - 1) * 100) + '%');
+  elDay.innerHTML = `${dayString(idx)} <span class="wd">${weekdayOf(idx)}</span>`;
+  updateCounts();
+}
+function updateCounts(){
+  let active = 0, retired = 0, all = 0;
+  for (const n of nodeObjs){
+    if (n.kind === 'hub') continue;
+    if (n.createdIdx > state.day) continue;
+    all++;
+    if (n.depIdx !== null && state.day >= n.depIdx) retired++; else active++;
+  }
+  elCntActive.textContent = active;
+  elCntRetired.textContent = retired;
+  elTlCnt.textContent = `활성 ${active} · 폐기 ${retired}`;
+}
+function togglePlay(){
+  state.playing = !state.playing;
+  elPlay.classList.toggle('playing', state.playing);
+  elPlay.textContent = state.playing ? '❚❚' : '▶';
+  elPlay.setAttribute('aria-label', state.playing ? '일시정지' : '시간 재생');
+  if (state.playing && state.day >= DAY_COUNT - 1) setDay(0);
+}
+
+elSlider.addEventListener('input', e => { if (state.playing) togglePlay(); setDay(+e.target.value); });
+elPlay.addEventListener('click', togglePlay);
+$('#btnOverview').addEventListener('click', overview);
+$('#legendToggle').addEventListener('click', () => $('#legend').classList.toggle('open'));
+$('#legendClose').addEventListener('click', () => $('#legend').classList.remove('open'));
+window.addEventListener('keydown', e => {
+  if (e.code === 'Space'){ e.preventDefault(); togglePlay(); }
+  else if (e.code === 'ArrowRight'){ e.preventDefault(); setDay(state.day + 1); }
+  else if (e.code === 'ArrowLeft'){ e.preventDefault(); setDay(state.day - 1); }
+  else if (e.code === 'Escape'){ hideCard(); if (state.focus) overview(); }
+});
+controls.addEventListener('start', () => { fly = null; });
+
+/* ─────────────────────────────────────────────────────────────
+   클릭 · 호버 피킹
+   ───────────────────────────────────────────────────────────── */
+const raycaster = new THREE.Raycaster();
+raycaster.params.Sprite = { threshold: 0 };
+const pointer = new THREE.Vector2();
+let hovered = null;
+let downAt = null;
+
+function pickAt(clientX, clientY){
+  const r = canvas.getBoundingClientRect();
+  pointer.x = ((clientX - r.left) / r.width) * 2 - 1;
+  pointer.y = -((clientY - r.top) / r.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(pickables, false);
+  for (const h of hits){
+    const n = h.object.userData.node;
+    if (!n) continue;
+    if (n.kind === 'hub') return n;
+    if (n.clusterObj.lod > 0.34 && n.appear > 0.5) return n;
+  }
+  return null;
+}
+canvas.addEventListener('pointerdown', e => { downAt = { x:e.clientX, y:e.clientY, t:performance.now() }; });
+canvas.addEventListener('pointerup', e => {
+  if (!downAt) return;
+  const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
+  const quick = performance.now() - downAt.t < 700;
+  downAt = null;
+  if (moved > 8 || !quick) return;
+  const n = pickAt(e.clientX, e.clientY);
+  if (!n){ hideCard(); return; }
+  if (n.kind === 'hub'){ focusCluster(n.clusterObj.id); return; }
+  state.focus = n.clusterObj.id;
+  syncChips();
+  openCard(n);
+});
+canvas.addEventListener('pointermove', e => {
+  if (downAt) { canvas.classList.remove('pointing'); return; }
+  const n = pickAt(e.clientX, e.clientY);
+  hovered = n;
+  canvas.classList.toggle('pointing', !!n);
+  nodeObjs.forEach(o => o.label.classList.toggle('hot', o === n));
+});
+
+/* ─────────────────────────────────────────────────────────────
+   렌더 루프
+   ───────────────────────────────────────────────────────────── */
+const clock = new THREE.Clock();
+let playAcc = 0;
+const tmpV = new THREE.Vector3();
+const w = () => renderer.domElement.clientWidth || window.innerWidth;
+const h = () => renderer.domElement.clientHeight || window.innerHeight;
+
+function resize(){
+  const width = window.innerWidth, height = window.innerHeight;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(width, height, false);
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+  setLayoutScale(width < 900 ? 0.62 : 1);
+  measureLabels();
+  if (fly && fly.kind === 'overview') fly.toPos = overviewPos();
+  else if (!state.focus && !fly){ camera.position.copy(overviewPos()); controls.target.copy(OVERVIEW_TARGET); }
+}
+window.addEventListener('resize', resize);
+
+function updatePlayback(dt){
+  if (!state.playing) return;
+  playAcc += dt;
+  if (playAcc >= 0.68){
+    playAcc = 0;
+    const next = state.day + 1;
+    if (next >= DAY_COUNT){
+      state.playing = false;
+      elPlay.classList.remove('playing');
+      elPlay.textContent = '▶';
+      return;
+    }
+    setDay(next);
+  }
+}
+
+function updateCamera(dt){
+  if (fly){
+    fly.t = Math.min(1, fly.t + dt / fly.dur);
+    const p = easeInOut(fly.t);
+    camera.position.lerpVectors(fly.fromPos, fly.toPos, p);
+    controls.target.lerpVectors(fly.fromTarget, fly.toTarget, p);
+    if (fly.t >= 1) fly = null;
+  }
+}
+
+function updateLOD(dt){
+  const k = 1 - Math.exp(-dt * 8);
+  let expanded = null;
+  for (const c of CLUSTERS){
+    const d = camera.position.distanceTo(c.center);
+    const raw = clamp((LOD_FAR - d) / (LOD_FAR - LOD_NEAR), 0, 1);
+    let target = Math.pow(raw, 1.12);
+    if (state.focus && state.focus !== c.id) target = Math.min(target, 0.10);
+    c.lodTarget = target;
+    c.lod = lerp(c.lod, target, k);
+    const dimTarget = (state.focus && state.focus !== c.id) ? 0.26 : 1;
+    c.dim = lerp(c.dim, dimTarget, k);
+    c.haze.material.opacity = 0.045 + 0.06 * (1 - c.lod) * c.dim;
+    c.haze.scale.setScalar((112 + 18 * (1 - c.lod)) * layoutScale);
+    c.dust.material.opacity = (0.16 + 0.30 * (1 - c.lod)) * c.dim;
+    if (c.lod > 0.55 && c.dim > 0.7) expanded = c;
+  }
+  elLod.textContent = expanded
+    ? `관측 모드 · ${expanded.name} 전개`
+    : '관측 모드 · 은하 개요';
+}
+
+function updateNodes(dt){
+  const k = 1 - Math.exp(-dt * 7);
+  for (const n of nodeObjs){
+    const c = n.clusterObj;
+    const inTime = n.createdIdx <= state.day;
+    if (inTime && !n.wasIn) n.flash = 1;
+    n.wasIn = inTime;
+
+    n.appear = lerp(n.appear, inTime ? 1 : 0, k);
+    n.flash *= Math.exp(-dt * 3.1);
+    const depTarget = (n.depIdx !== null && state.day >= n.depIdx) ? 1 : 0;
+    n.dep = lerp(n.dep, depTarget, k);
+
+    // LOD 결합
+    let lodOp, scaleMul, labelOp;
+    if (n.kind === 'hub'){
+      const d = camera.position.distanceTo(c.center);
+      const labT = clamp((LOD_LABEL_FAR + 40 - d) / (LOD_LABEL_FAR + 20), 0, 1);
+      lodOp = 1;
+      scaleMul = lerp(1.42, 1.0, c.lod);
+      labelOp = 0.6 + 0.4 * labT;
+    } else {
+      lodOp = 0.13 + 0.87 * c.lod;
+      scaleMul = lerp(0.72, 1.0, c.lod);
+      const d = camera.position.distanceTo(c.center);
+      labelOp = clamp((LOD_LABEL_FAR - d) / (LOD_LABEL_FAR - LOD_LABEL_NEAR), 0, 1);
+    }
+
+    const op = n.appear * lodOp * c.dim * (1 - 0.72 * n.dep);
+    n.op = op;
+
+    const birth = 1 + n.flash * 1.15;
+    const base = n.kind === 'hub' ? 14 : 4.8;
+    const coreScale = base * scaleMul * birth;
+    const haloScale = coreScale * (n.kind === 'hub' ? 2.5 : 3.1);
+
+    n.core.scale.setScalar(coreScale * 0.62);
+    n.halo.scale.setScalar(haloScale);
+    n.core.material.opacity = op * (n.kind === 'hub' ? 1 : 0.92);
+    n.halo.material.opacity = op * (n.kind === 'hub' ? 0.55 : 0.38);
+
+    const col = n.baseColor.clone().lerp(n.retiredColor, n.dep);
+    n.halo.material.color.copy(col);
+    n.core.material.color.copy(col.clone().lerp(new THREE.Color(0xffffff), 0.45 * (1 - n.dep)));
+
+    // 생성 직후 링 펄스
+    const ringOp = n.flash * n.appear * c.dim * (1 - n.dep);
+    n.ring.material.opacity = ringOp * 0.42;
+    n.ring.material.color.copy(n.baseColor);
+    n.ring.scale.setScalar((n.kind === 'hub' ? 9 : 3.4) + (1 - n.flash) * 11);
+
+    // 라벨
+    const el = n.label;
+    const fade = clamp(n.appear * labelOp * (c.dim < 0.6 ? 0.55 : 1), 0, 1);
+    el.style.opacity = String(fade.toFixed(3));
+    const chipWanted = n.dep > 0.5;
+    let chip = el.querySelector('.chip');
+    if (chipWanted && !chip){
+      chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.textContent = '폐기';
+      el.appendChild(chip);
+      n._w = el.offsetWidth || n._w;
+    } else if (!chipWanted && chip){
+      chip.remove();
+    }
+  }
+}
+
+function updateEdges(){
+  for (const e of edgeObjs){
+    const a = e.from, b = e.to;
+    if (e.type === 'SUPERSEDES'){
+      // 폐기된 노드가 새 노드를 가리킨다 — 클러스터를 펼쳤을 때만, 맥동하며
+      const pulse = 0.55 + 0.45 * Math.sin(state.time * 2.1);
+      const gate = clamp((a.clusterObj.lod - 0.18) / 0.5, 0, 1);
+      const op = a.dep * gate * 0.9 * (0.35 + 0.65 * pulse) * (a.clusterObj.dim * 0.5 + 0.5);
+      e.line.material.opacity = clamp(op, 0, 1) * 0.85;
+    } else {
+      const op = Math.min(a.op, b.op) * (e.type === 'EXTENDS' ? 0.66 : 0.5);
+      e.line.material.opacity = clamp(op, 0, 1);
+    }
+    e.line.visible = e.line.material.opacity > 0.004;
+  }
+}
+
+function measureLabels(){
+  for (const n of nodeObjs) n._w = n.label.offsetWidth || 80;
+}
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => measureLabels());
+
+function updateLabels(){
+  const W = w(), H = h();
+  for (const n of nodeObjs){
+    const el = n.label;
+    const op = parseFloat(el.style.opacity || '0');
+    if (op < 0.03){ el.style.visibility = 'hidden'; continue; }
+    tmpV.copy(n.pos).project(camera);
+    if (tmpV.z > 1){ el.style.visibility = 'hidden'; continue; }
+    let x = (tmpV.x * 0.5 + 0.5) * W;
+    let y = (-tmpV.y * 0.5 + 0.5) * H;
+    if (x < -120 || x > W + 120 || y < -60 || y > H + 60){ el.style.visibility = 'hidden'; continue; }
+    const half = (n._w || el.offsetWidth || 80) / 2;
+    x = Math.min(Math.max(x, half + 8), W - half - 8);
+    const depth = Math.max(1, camera.position.distanceTo(n.pos));
+    const ppu = (H * 0.5) / (Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * depth);
+    const coreR = (n.core.scale.x * 0.5) * ppu;
+    const lift = clamp(coreR * 0.9 + 9, 12, 52);
+    y = Math.min(Math.max(y - lift, 16), H - 20);
+    el.style.visibility = 'visible';
+    el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+  }
+}
+
+function frame(){
+  const dt = Math.min(clock.getDelta(), 0.05);
+  state.time += dt;
+  updatePlayback(dt);
+  updateCamera(dt);
+  updateLOD(dt);
+  updateNodes(dt);
+  updateEdges();
+  controls.update();
+  renderer.render(scene, camera);
+  updateLabels();
+  requestAnimationFrame(frame);
+}
+
+/* 시작 */
+setLayoutScale(window.innerWidth < 900 ? 0.62 : 1);
+measureLabels();
+setDay(state.day);
+camera.position.copy(new THREE.Vector3(40, 288, 545));
+controls.target.copy(OVERVIEW_TARGET);
+flyTo(overviewPos(), OVERVIEW_TARGET.clone(), 2.6, 'overview');
+frame();
+requestAnimationFrame(() => document.getElementById('boot').classList.add('done'));
+setTimeout(() => document.getElementById('boot').remove(), 1200);
+
+window.addEventListener('load', () => resize());
+
+/* 테스트·외부 제어용 최소 인터페이스(읽기 위주) */
+window.__galaxy = {
+  get state(){ return { ...state, day: dayString(state.day) }; },
+  setDay,
+  focusCluster,
+  overview,
+  nodes: () => nodeObjs.map(n => ({ id:n.id, name:n.name, cluster:n.clusterObj.id, op:+n.op.toFixed(3), dep:+n.dep.toFixed(2), appear:+n.appear.toFixed(2), pos:n.pos.toArray().map(v => +v.toFixed(1)), screen: screenOf(n.pos) })),
+  clusters: () => CLUSTERS.map(c => ({ id:c.id, name:c.name, lod:+c.lod.toFixed(2), dim:+c.dim.toFixed(2), dist:+camera.position.distanceTo(c.center).toFixed(1), screen: screenOf(c.center) })),
+  camera: () => ({ pos: camera.position.toArray().map(v => +v.toFixed(1)), target: controls.target.toArray() }),
+  counts: () => ({ active: +elCntActive.textContent, retired: +elCntRetired.textContent })
+};
+
+function screenOf(v3){
+  const v = v3.clone().project(camera);
+  return [Math.round((v.x * 0.5 + 0.5) * w()), Math.round((-v.y * 0.5 + 0.5) * h())];
+}
+</script>
+</body>
+</html>
