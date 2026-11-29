@@ -4,8 +4,8 @@
   "pr" : 82,
   "kind" : "spec",
   "module" : "arch-config-starter · arch-api",
-  "title" : "동적 설정: 리스트 정본 해석 일원화, 커밋 후 전파, 리바인딩 원자성 정비",
-  "summary" : "리스트 정본을 모르면 적용을 거부하고, 변경 알림은 커밋 뒤에 발행한다",
+  "title" : "동적 설정: 목록은 한곳에서, 알림은 저장 뒤에, 실패하면 되돌리기",
+  "summary" : "목록형 설정의 원본을 한곳에서 찾고, 변경 알림은 DB 저장이 끝난 뒤에 보내며, 새 설정 반영이 실패하면 이전 사본으로 되돌린다",
   "path" : "2026-11-29/pr-82-config-review-fixes-list-base-commit-propagation.html",
   "prUrl" : "https://github.com/yuripapago/arch-tech/pull/82"
 }, {

@@ -24,6 +24,14 @@ article h2 {
   margin-bottom: 14px;
 }
 
+/* 제목도 단어 중간에서 끊기지 않게. */
+article h1,
+article h2,
+article h3 {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
 article h3 {
   font-size: 0.97rem;
   font-weight: 800;
