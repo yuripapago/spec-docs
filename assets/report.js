@@ -50,6 +50,19 @@
     return esc(s).replace(/`([^`]{1,240})`/g, "<code>$1</code>");
   }
 
+  /* 제목의 `클래스명.메서드명`에서 메서드 쪽을 통째로 묶어 점 앞에서만 줄이 바뀌게 한다. */
+  var METHOD_RE = /^(.*?)([.#][A-Za-z_$][\w$]*)$/;
+
+  function titleHtmlOf(n) {
+    if (n.titleHtml) return n.titleHtml;
+    var raw = String(n.title || n.id || "");
+    var m = raw.match(METHOD_RE);
+    if (m && m[1]) {
+      return esc(m[1]) + '<span class="node-method">' + esc(m[2]) + "</span>";
+    }
+    return esc(raw);
+  }
+
   function globalVar(name) {
     try {
       return (0, eval)(name);
@@ -237,11 +250,12 @@
     }
 
     function nodeHtml(n, i) {
-      var kicker = n.kicker
+      var kickerText = n.kicker == null ? "" : String(n.kicker).trim();
+      var kicker = kickerText
         ? '<span class="node-kicker' + (n.changed ? " is-new" : "") + '">' +
-          '<span class="node-dot" aria-hidden="true"></span>' + esc(n.kicker) + "</span>"
+          '<span class="node-dot" aria-hidden="true"></span>' + esc(kickerText) + "</span>"
         : "";
-      var title = n.titleHtml ? n.titleHtml : esc(n.title || n.id);
+      var title = titleHtmlOf(n);
       return (
         '<button type="button" class="' + nodeClass(i) + '" data-id="' + esc(n.id) + '" data-index="' + i + '">' +
         kicker +
@@ -404,21 +418,19 @@
           svg.appendChild(t);
         }
 
-        // 패킷
+        // 패킷 — 외곽 글로우 링 + 코어가 활성 엣지를 따라 이동한다.
         if (d.st === "is-active" || d.st === "is-blocked") {
-          var packet = svgEl("circle", {
-            class: "flow-packet" + (d.st === "is-blocked" ? " is-blocked" : ""),
-            r: "2.8",
-            cx: "0",
-            cy: "0"
-          });
-          var am = svgEl("animateMotion", { dur: "1.12s", fill: "freeze", begin: "indefinite" });
+          var blockedCls = d.st === "is-blocked" ? " is-blocked" : "";
+          var packetGroup = svgEl("g", { class: "flow-packet-group" });
+          packetGroup.appendChild(svgEl("circle", { class: "flow-packet-glow" + blockedCls, r: "9", cx: "0", cy: "0" }));
+          packetGroup.appendChild(svgEl("circle", { class: "flow-packet" + blockedCls, r: "5", cx: "0", cy: "0" }));
+          var am = svgEl("animateMotion", { dur: "1.15s", fill: "freeze", begin: "indefinite" });
           var mp = svgEl("mpath", {});
           mp.setAttribute("href", "#spec-edge-" + d.i);
           mp.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", "#spec-edge-" + d.i);
           am.appendChild(mp);
-          packet.appendChild(am);
-          svg.appendChild(packet);
+          packetGroup.appendChild(am);
+          svg.appendChild(packetGroup);
           pending.push(am);
         }
       });
@@ -441,10 +453,11 @@
       var edgeChip = nextLabel
         ? '<span class="inspector-edge"><span aria-hidden="true">→</span> 다음: <strong>' + esc(nextLabel) + "</strong></span>"
         : "";
+      var kickerText = n.kicker == null ? "" : String(n.kicker).trim();
 
       inspectorEl.innerHTML =
         '<div class="inspector-head">' +
-        (n.kicker ? '<span class="inspector-kicker">' + esc(n.kicker) + "</span>" : "") +
+        (kickerText ? '<span class="inspector-kicker">' + esc(kickerText) + "</span>" : "") +
         '<span class="inspector-title">' + esc(n.title || n.id) + "</span>" +
         edgeChip +
         "</div>" +

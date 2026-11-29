@@ -165,14 +165,16 @@ article a:hover { text-decoration-color: var(--accent); }
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 52px;
+  gap: 50px;
   padding: 3px 0;
 }
 
+/* 같은 행 노드 사이는 넉넉히 띄워 점선·◇ 허브가 박스 테두리에 닿지 않게 한다. */
 .flow-tier {
   display: flex;
   align-items: stretch;
-  gap: 20px;
+  justify-content: center;
+  gap: 68px;
   position: relative;
   z-index: 1;
 }
@@ -180,11 +182,12 @@ article a:hover { text-decoration-color: var(--accent); }
 .flow-tier.is-reversed { flex-direction: row-reverse; }
 
 .flow-tier[data-count="1"] { justify-content: center; }
-.flow-tier[data-count="1"] .flow-node { flex: 0 1 340px; }
+.flow-tier[data-count="1"] .flow-node { flex: 0 1 320px; max-width: 320px; }
 
 .flow-node {
   flex: 1 1 0;
   min-width: 0;
+  max-width: 236px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -196,7 +199,7 @@ article a:hover { text-decoration-color: var(--accent); }
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 11px 8px 12px;
+  padding: 10px 10px 11px;
   cursor: pointer;
   transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease,
     transform 0.2s ease;
@@ -246,6 +249,29 @@ article a:hover { text-decoration-color: var(--accent); }
   transform: translateY(-2px);
 }
 
+/* 패킷이 노드에 닿는 순간(약 1초 뒤) 한 번 퍼지는 도착 펄스. */
+@keyframes node-arrive {
+  0% { box-shadow: 0 0 0 3px var(--accent-ring); }
+  45% { box-shadow: 0 0 0 14px transparent; }
+  100% { box-shadow: 0 0 0 4px var(--accent-ring); }
+}
+
+@keyframes node-arrive-fail {
+  0% { box-shadow: 0 0 0 3px var(--danger-ring); }
+  45% { box-shadow: 0 0 0 14px transparent; }
+  100% { box-shadow: 0 0 0 4px var(--danger-ring); }
+}
+
+.flow-node.is-active,
+.flow-node.is-ok {
+  animation: node-arrive 0.72s ease-out 1s 1;
+}
+
+.flow-node.is-blocked,
+.flow-node.is-fail {
+  animation: node-arrive-fail 0.72s ease-out 1s 1;
+}
+
 .node-kicker {
   display: inline-flex;
   align-items: center;
@@ -278,12 +304,19 @@ article a:hover { text-decoration-color: var(--accent); }
 .flow-node.is-blocked .node-dot { background: var(--danger); }
 
 .node-title {
-  font-size: 0.74rem;
+  font-size: 0.84rem;
   font-weight: 800;
-  line-height: 1.42;
+  line-height: 1.4;
   letter-spacing: -0.01em;
   word-break: keep-all;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  hyphens: none;
+}
+
+/* `.메서드명`은 통째로 두고, 줄은 점(`.`) 앞에서만 떨어뜨린다. */
+.node-method {
+  display: inline-block;
+  white-space: nowrap;
 }
 
 .node-sub {
@@ -319,8 +352,23 @@ article a:hover { text-decoration-color: var(--accent); }
 }
 
 .flow-edge.is-visited { stroke: var(--accent-border); }
-.flow-edge.is-active { stroke: var(--accent); }
-.flow-edge.is-blocked { stroke: var(--danger); }
+
+/* 진행 중인 엣지는 점선이 흐르며 방향을 보여준다. */
+@keyframes flow-dash {
+  to { stroke-dashoffset: -14; }
+}
+
+.flow-edge.is-active {
+  stroke: var(--accent);
+  stroke-width: 2.1;
+  stroke-dasharray: 8 6;
+  animation: flow-dash 0.62s linear infinite;
+}
+
+.flow-edge.is-blocked {
+  stroke: var(--danger);
+  stroke-width: 2.1;
+}
 
 .flow-hub {
   fill: var(--surface);
@@ -361,14 +409,25 @@ article a:hover { text-decoration-color: var(--accent); }
 .edge-label.is-active { fill: var(--accent-strong); }
 .edge-label.is-blocked { fill: var(--danger); }
 
+.flow-packet-group { pointer-events: none; }
+
 .flow-packet {
   fill: var(--accent);
-  filter: drop-shadow(0 0 3px var(--accent-ring));
+  filter: drop-shadow(0 0 4px var(--accent-ring));
 }
 
-.flow-packet.is-blocked {
-  fill: var(--danger);
-  filter: drop-shadow(0 0 3px var(--danger-ring));
+.flow-packet-glow {
+  fill: var(--accent);
+  opacity: 0.2;
+  animation: packet-halo 1s ease-in-out infinite;
+}
+
+.flow-packet.is-blocked { fill: var(--danger); filter: drop-shadow(0 0 4px var(--danger-ring)); }
+.flow-packet-glow.is-blocked { fill: var(--danger); }
+
+@keyframes packet-halo {
+  0%, 100% { opacity: 0.14; r: 8px; }
+  50% { opacity: 0.42; r: 12px; }
 }
 
 /* ---- 상태 줄 -------------------------------------------------------------- */
@@ -466,25 +525,41 @@ article a:hover { text-decoration-color: var(--accent); }
 
 @media (max-width: 720px) {
   .figure { padding: 15px 13px 14px; }
-  .flow-graph { gap: 40px; }
-  .flow-tier { gap: 12px; }
-  .flow-node { padding: 9px 7px 10px; }
-  .node-title { font-size: 0.71rem; }
+  .flow-graph { gap: 42px; }
+  .flow-tier { gap: 56px; }
+  .flow-tier[data-count="1"] .flow-node { flex: 0 1 300px; max-width: 300px; }  .flow-node { padding: 9px 8px 10px; }
+  .node-title { font-size: 0.8rem; }
   .node-sub { font-size: 0.64rem; }
   .edge-label { font-size: 8px; }
 }
 
+@media (max-width: 560px) {
+  .flow-tier { gap: 10px; }
+  .flow-node { max-width: none; }
+  .flow-tier[data-count="1"] .flow-node { flex: 1 1 auto; max-width: none; }
+  /* 한 줄에 셋 이상은 좁아서 글자가 중간에서 끊긴다 — 세로로 내려놓는다. */
+  .flow-tier[data-count="3"] { flex-wrap: wrap; row-gap: 26px; }
+  .flow-tier[data-count="3"] .flow-node { flex: 1 1 100%; }
+  /* 좁은 화면에서는 긴 클래스명이 박스를 넘치지 않게 단어 안에서도 접는다. */
+  .node-title { overflow-wrap: anywhere; }
+}
+
 @media (max-width: 520px) {
   .flow-tier { gap: 9px; }
-  .flow-tier[data-count="1"] .flow-node { flex: 1 1 auto; }
   .flow-node { padding: 9px 6px 10px; }
   .node-kicker { font-size: 0.56rem; }
-  .node-title { font-size: 0.72rem; }
+  .node-title { font-size: 0.79rem; }
   .node-sub { font-size: 0.64rem; }
   .figure-controls .btn-run { width: 100%; }
   .inspector-edge { margin-left: 0; width: 100%; text-align: left; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .flow-packet { display: none; }
+  .flow-packet-group { display: none; }
+  .flow-edge.is-active { animation: none; }
+  .flow-node.is-active,
+  .flow-node.is-ok,
+  .flow-node.is-blocked,
+  .flow-node.is-fail { animation: none; }
+  .flow-packet-glow { animation: none; }
 }

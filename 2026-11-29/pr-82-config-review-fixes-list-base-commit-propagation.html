@@ -102,9 +102,7 @@ window.REPORT_FLOW = {
     {
       "id": "controller",
       "layer": 0,
-      "kicker": "PR #82",
       "title": "ConfigAdminController.put",
-      "titleHtml": "ConfigAdmin<br/>Controller<wbr>.put",
       "sub": "어드민 쓰기 진입점",
       "desc": "web/ConfigAdminController.kt — `If-Match` 버전과 패치 본문을 받아 서비스에 넘기고, 결과의 `created` 값에 따라 상태 코드를 고른다. 새 문서를 만들면 201, 수정이거나 바뀐 것이 없으면 200이다.",
       "code": "@PutMapping(\"/entries/{service}/{profile}\")\nfun put(\n\t@PathVariable service: String,\n\t@PathVariable profile: String,\n\t@RequestHeader(name = \"If-Match\", required = false) ifMatch: Long?,\n\t@RequestBody request: ConfigPatchRequest,\n\thttp: HttpServletRequest,\n): ResponseEntity<PutResponse> {\n\tval result = store.put(service, profile, ifMatch, request, actorOf(http))\n\tval status = if (result.created) HttpStatus.CREATED else HttpStatus.OK\n\treturn ResponseEntity.status(status).body(result)\n}",
@@ -114,9 +112,7 @@ window.REPORT_FLOW = {
     {
       "id": "store",
       "layer": 1,
-      "kicker": "PR #82",
       "title": "ConfigStoreService.put",
-      "titleHtml": "ConfigStore<br/>Service<wbr>.put",
       "sub": "검증 · 저장 · 전파 예약",
       "desc": "application/ConfigStoreService.kt — 병합하고 검증한 뒤 이전 문서와 차이를 계산한다. 변경이 없으면 저장하지 않고 현재 버전을 돌려준다. 첫 문서는 op=CREATE 이력으로 남긴다. 메모(NOTE)를 뺀 값 변경 키만 전파 대상이 된다.",
       "code": "if (changes.isEmpty()) {\n\tif (current == null) {\n\t\tval saved = persist(\n\t\t\tservice, profile, null, document, candidate, actor,\n\t\t\top = \"CREATE\",\n\t\t\tchanges = listOf(ChangeView(\"(document)\", \"CREATE\", null, \"v1\", \"DB\")),\n\t\t\treason = reason, rollbackOf = null, created = true,\n\t\t)\n\t\treturn PutResponse(saved.version, emptyList(), saved.historyId, PropagationView(false, null), created = true)\n\t}\n\treturn PutResponse(current.version, emptyList(), null, PropagationView(false, null))\n}\nval valueKeys = changes.filter { it.op != \"NOTE\" }.map { it.key }",
@@ -126,9 +122,7 @@ window.REPORT_FLOW = {
     {
       "id": "notifier",
       "layer": 1,
-      "kicker": "PR #82",
       "title": "ConfigNotifier.publishAfterCommit",
-      "titleHtml": "ConfigNotifier<br/>.publish<br/>AfterCommit",
       "sub": "Redis 변경 알림",
       "desc": "application/ConfigNotifier.kt — 트랜잭션 동기화가 활성 상태면 `afterCommit` 훅에 발행을 등록하고, 응답에는 `deferred=true`(예약됨)를 담는다. 트랜잭션 밖이면 즉시 발행한다. Redis가 없으면 `redisPublished=false`로 응답하고, 폴링이 따라잡는다.",
       "code": "if (!available()) return PropagationView(redisPublished = false, channel = null)\nval keys = changedKeys.toList()\nif (!TransactionSynchronizationManager.isSynchronizationActive()) {\n\treturn publishNow(service, profile, version, keys, actor)\n}\nTransactionSynchronizationManager.registerSynchronization(object : TransactionSynchronization {\n\toverride fun afterCommit() {\n\t\tpublishNow(service, profile, version, keys, actor)\n\t}\n})\nreturn PropagationView(redisPublished = true, channel = properties.redisChannel, deferred = true)",
@@ -138,9 +132,7 @@ window.REPORT_FLOW = {
     {
       "id": "listBases",
       "layer": 2,
-      "kicker": "PR #82",
       "title": "ListBases.read",
-      "titleHtml": "ListBases<wbr>.read",
       "sub": "리스트 정본의 단일 창구",
       "desc": "policy/ListBases.kt — 오버레이를 뺀 환경에서 정본을 찾는다. 먼저 `Binder`로 목록 바인딩을 하고, 없으면 쉼표 결합 스칼라를 읽고, 그래도 없으면 `spring.factories`에 등록된 `ConfigListBaseProvider`에 묻는다. 끝까지 못 찾으면 '모름(null)'을 돌려주며, 빈 목록과는 구분한다.",
       "code": "fun read(environment: Environment, key: String): List<String>? {\n\tval detached = withoutOverlay(environment)\n\tval bound = runCatching {\n\t\tBinder.get(detached).bind(key, Bindable.listOf(String::class.java)).orElse(null)\n\t}.getOrNull()\n\tif (bound != null) return bound.map { it.trim() }.filter { it.isNotEmpty() }\n\tval scalar = runCatching { detached.getProperty(key) }.getOrNull()\n\tif (scalar != null) return ListMerger.splitCommaJoined(scalar)\n\treturn providers().firstNotNullOfOrNull { provider ->\n\t\trunCatching { provider.base(key) }.getOrNull()\n\t}\n}",
@@ -150,9 +142,7 @@ window.REPORT_FLOW = {
     {
       "id": "refresher",
       "layer": 2,
-      "kicker": "PR #82",
       "title": "ConfigRefresher",
-      "titleHtml": "Config<br/>Refresher",
       "sub": "인스턴스 적용 · 리바인딩",
       "desc": "bind/ConfigRefresher.kt — `MERGE_UNION`인데 정본을 모르는 키가 하나라도 있으면 `BASE_UNKNOWN`으로 문서 전체를 거부한다. 리바인딩이 실패하면 프로퍼티 소스를 이전 스냅샷으로 되돌린 뒤 영향받은 빈을 한 번 더 재바인딩해, 빈 값과 스냅샷을 다시 일치시킨다.",
       "code": "val failures = rebind(changedKeys)\nif (failures.isNotEmpty()) {\n\trestore(current)\n\tval reverse = rebind(changedKeys)\n\tval message = failures.joinToString(\"; \") +\n\t\tif (reverse.isEmpty()) \"\" else \" / 역방향 재바인딩 실패: ${reverse.joinToString(\"; \")}\"\n\tval failed = current.withError(\"리바인딩 실패: $message\")\n\tholder.set(failed)\n\tonSnapshot(failed)\n\treturn Outcome(Outcome.Status.FAILED, failed, message)\n}",
