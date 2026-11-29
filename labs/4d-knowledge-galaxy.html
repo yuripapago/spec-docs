@@ -1218,6 +1218,7 @@ function updateNodes(dt){
     const el = n.label;
     const fade = clamp(n.appear * labelOp * (c.dim < 0.6 ? 0.55 : 1), 0, 1);
     el.style.opacity = String(fade.toFixed(3));
+    if (fade > 0.03 && !n._seen){ n._seen = true; n._w = el.offsetWidth || n._w; }
     const chipWanted = n.dep > 0.5;
     let chip = el.querySelector('.chip');
     if (chipWanted && !chip){
@@ -1266,7 +1267,7 @@ function updateLabels(){
     let y = (-tmpV.y * 0.5 + 0.5) * H;
     if (x < -120 || x > W + 120 || y < -60 || y > H + 60){ el.style.visibility = 'hidden'; continue; }
     const half = (n._w || el.offsetWidth || 80) / 2;
-    x = Math.min(Math.max(x, half + 8), W - half - 8);
+    x = Math.min(Math.max(x, half + 12), W - half - 12);
     const depth = Math.max(1, camera.position.distanceTo(n.pos));
     const ppu = (H * 0.5) / (Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * depth);
     const coreR = (n.core.scale.x * 0.5) * ppu;
