@@ -548,6 +548,8 @@ controls.maxDistance = 620;
 controls.minPolarAngle = 0.22;
 controls.maxPolarAngle = Math.PI - 0.22;
 controls.autoRotate = false;
+controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE };  // 모바일 핀치 줌·드래그 회전
+const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* 별 배경 */
 function starField(count, radiusMin, radiusMax, size, opacity, tint){
@@ -1295,7 +1297,7 @@ measureLabels();
 setDay(state.day);
 camera.position.copy(new THREE.Vector3(40, 288, 545));
 controls.target.copy(OVERVIEW_TARGET);
-flyTo(overviewPos(), OVERVIEW_TARGET.clone(), 2.6, 'overview');
+if (REDUCED){ camera.position.copy(overviewPos()); } else { flyTo(overviewPos(), OVERVIEW_TARGET.clone(), 2.6, 'overview'); }
 frame();
 requestAnimationFrame(() => document.getElementById('boot').classList.add('done'));
 setTimeout(() => document.getElementById('boot').remove(), 1200);
