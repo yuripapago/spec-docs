@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MemberInfo 컨텍스트 &amp; @CurrentMember 도입 — PR #80</title>
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("spec-docs-theme")||"a2ui"}catch(e){}</script>
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@400;700;800&display=swap" rel="stylesheet" />
@@ -12,264 +14,8 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/kotlin.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/yaml.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/http.min.js"></script>
-  <style>
-    :root {
-      --bg: #faf9f5;
-      --surface: #ffffff;
-      --surface-muted: #f2efe9;
-      --ink: #141413;
-      --ink-muted: #5e5d59;
-      --border: #e5e2d9;
-      --accent: #c96442;
-      --ok: #2f6f4e;
-      --err: #b43c32;
-      --code-bg: #f4f2ec;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: "Nanum Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
-      background: var(--bg);
-      color: var(--ink);
-      line-height: 1.8;
-      padding: 56px 20px 96px;
-      -webkit-font-smoothing: antialiased;
-    }
-    article { max-width: 780px; margin: 0 auto; }
-    .eyebrow {
-      font-size: 0.78rem;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--ink-muted);
-      font-weight: 700;
-      margin-bottom: 10px;
-    }
-    h1 {
-      font-size: 1.9rem;
-      font-weight: 800;
-      line-height: 1.32;
-      letter-spacing: -0.02em;
-      margin-bottom: 14px;
-    }
-    .lead { font-size: 1.02rem; color: var(--ink-muted); margin-bottom: 22px; }
-    .meta-line {
-      font-size: 0.84rem;
-      color: var(--ink-muted);
-      padding-bottom: 24px;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 38px;
-    }
-    section { margin-bottom: 46px; }
-    h2 {
-      font-size: 1.3rem;
-      font-weight: 800;
-      margin-bottom: 14px;
-      letter-spacing: -0.01em;
-    }
-    h3 { font-size: 0.96rem; font-weight: 800; margin: 22px 0 8px; }
-    p { margin-bottom: 14px; font-size: 0.96rem; }
-    a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
-    a:hover { opacity: 0.78; }
-    code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.84em;
-      background: #ebe7dc;
-      border: 1px solid #d8d3c5;
-      color: #a64626;
-      font-weight: 600;
-      padding: 2px 6px;
-      border-radius: 5px;
-    }
-    pre code {
-      background: transparent;
-      border: none;
-      color: inherit;
-      font-weight: 400;
-      padding: 0;
-    }
-    pre {
-      background: var(--code-bg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 14px 16px;
-      overflow-x: auto;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.82rem;
-      line-height: 1.55;
-      margin: 10px 0 18px;
-      color: var(--ink);
-    }
-    .callout {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-left: 3px solid var(--accent);
-      border-radius: 6px;
-      padding: 14px 18px;
-      margin: 16px 0;
-      font-size: 0.92rem;
-    }
-
-    /* Data Flow Figure */
-    .figure {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 20px;
-      margin: 18px 0;
-    }
-    .figure-controls {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-bottom: 18px;
-      padding-bottom: 14px;
-      border-bottom: 1px solid var(--border);
-    }
-    .figure-controls select {
-      font-family: inherit;
-      font-size: 0.85rem;
-      padding: 8px 10px;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      background: var(--bg);
-      color: var(--ink);
-      flex: 1;
-      min-width: 240px;
-    }
-    .btn-run {
-      font-family: inherit;
-      font-size: 0.85rem;
-      font-weight: 700;
-      padding: 8px 16px;
-      border-radius: 6px;
-      border: 1px solid var(--ink);
-      background: var(--ink);
-      color: var(--bg);
-      cursor: pointer;
-    }
-    .btn-run:hover { opacity: 0.86; }
-    .flow-scroll { overflow-x: auto; padding: 8px 0; }
-    .flow-row {
-      display: flex;
-      align-items: stretch;
-      gap: 4px;
-      min-width: 700px;
-    }
-    .node {
-      flex: 1;
-      background: var(--bg);
-      border: 1.5px solid var(--border);
-      border-radius: 8px;
-      padding: 12px 8px;
-      cursor: pointer;
-      text-align: center;
-      transition: all 0.25s ease;
-    }
-    .node:hover { border-color: var(--ink-muted); }
-    .node.selected { border-color: var(--ink); background: var(--surface-muted); }
-    .node.passed { border-color: var(--ok); background: #f2f8f4; }
-    .node.flowing {
-      border-color: var(--accent);
-      background: #fdf4f0;
-      transform: translateY(-3px);
-      box-shadow: 0 4px 12px rgba(201, 100, 66, 0.14);
-    }
-    .node.blocked {
-      border-color: var(--err);
-      background: #fbeeed;
-      transform: translateY(-2px);
-      box-shadow: 0 4px 12px rgba(180, 60, 50, 0.14);
-    }
-    .node-kicker { font-size: 0.68rem; font-weight: 700; color: var(--ink-muted); margin-bottom: 3px; }
-    .node-kicker.new { color: var(--accent); }
-    .node-title { font-size: 0.84rem; font-weight: 800; }
-    .node-sub { font-size: 0.73rem; color: var(--ink-muted); margin-top: 2px; }
-
-    /* Animated Data Packet Arrow */
-    .arrow {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      min-width: 54px;
-      font-size: 0.67rem;
-      color: var(--ink-muted);
-      text-align: center;
-    }
-    .arrow-track {
-      position: relative;
-      width: 44px;
-      height: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-top: 2px;
-    }
-    .arrow-line {
-      width: 100%;
-      height: 2px;
-      background: var(--border);
-      position: relative;
-    }
-    .arrow-line::after {
-      content: "";
-      position: absolute;
-      right: 0;
-      top: -3px;
-      border-top: 4px solid transparent;
-      border-bottom: 4px solid transparent;
-      border-left: 6px solid var(--ink-muted);
-    }
-    .arrow.active .arrow-line { background: var(--accent); }
-    .arrow.active .arrow-line::after { border-left-color: var(--accent); }
-    .packet {
-      position: absolute;
-      left: 0;
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: var(--accent);
-      opacity: 0;
-    }
-    .arrow.active .packet {
-      opacity: 1;
-      animation: movePacket 1.1s ease-in-out forwards;
-    }
-    @keyframes movePacket {
-      0%   { left: 0; opacity: 0.3; transform: scale(0.8); }
-      30%  { opacity: 1; transform: scale(1.15); }
-      100% { left: 34px; opacity: 0.9; transform: scale(1); }
-    }
-
-    .flow-status {
-      margin-top: 14px;
-      font-size: 0.88rem;
-      font-weight: 700;
-      color: var(--ink-muted);
-      padding: 10px 14px;
-      border-radius: 6px;
-      background: var(--surface-muted);
-    }
-    .flow-status.ok { color: var(--ok); background: #eef6f1; }
-    .flow-status.err { color: var(--err); background: #fbeeed; }
-
-    .inspector {
-      margin-top: 16px;
-      padding-top: 16px;
-      border-top: 1px solid var(--border);
-    }
-    .inspector-title { font-size: 0.92rem; font-weight: 800; margin-bottom: 4px; }
-    .inspector-desc { font-size: 0.88rem; color: var(--ink-muted); margin-bottom: 8px; }
-
-    ul { padding-left: 20px; margin-bottom: 16px; }
-    li { margin-bottom: 8px; font-size: 0.95rem; }
-
-    .refs { padding-top: 28px; border-top: 1px solid var(--border); }
-    .refs-list { list-style: none; padding-left: 0; display: flex; flex-direction: column; gap: 8px; }
-    .refs-list li { font-size: 0.9rem; margin-bottom: 0; }
-  </style>
+  <link rel="stylesheet" href="../assets/base.css" />
+  <link rel="stylesheet" href="../assets/report.css" />
 </head>
 <body>
   <article>
@@ -316,10 +62,10 @@
         </div>
 
         <div class="flow-scroll">
-          <div class="flow-row" id="flowRow"></div>
+          <div id="flowRow"></div>
         </div>
 
-        <div class="flow-status" id="flowStatus" style="display:none;"></div>
+        <div class="flow-status" id="flowStatus"></div>
 
         <div class="inspector" id="inspector"></div>
       </div>
@@ -391,7 +137,7 @@ fun whoami(@CurrentMember(required = false) member: MemberInfo?): Map&lt;String,
   </article>
 
   <script>
-    const NODES = [
+    window.NODES = [
       {
         kicker: "Ingress", title: "Client → Nginx", sub: "HTTP 요청 진입", changed: false, edge: "Headers", lang: "http",
         desc: "클라이언트 요청이 Nginx 프록시를 거쳐 들어옵니다. X-MEMBER-NO와 X-Forwarded-For 헤더가 전달됩니다.",
@@ -418,60 +164,7 @@ fun whoami(@CurrentMember(required = false) member: MemberInfo?): Map&lt;String,
         code: `@GetMapping("/api/v1/orders/me")\nfun myOrders(@CurrentMember member: MemberInfo) = ...`
       }
     ];
-
-    let selectedIdx = 1;
-    let timer = null;
-
-    function renderFlow(activeIdx = -1, blockedIdx = -1, passedMax = -1) {
-      document.getElementById("flowRow").innerHTML = NODES.map((n, i) => {
-        const cls = [
-          "node",
-          i === selectedIdx ? "selected" : "",
-          (passedMax >= 0 && i < activeIdx && i !== blockedIdx) ? "passed" : "",
-          i === activeIdx ? "flowing" : "",
-          i === blockedIdx ? "blocked" : ""
-        ].filter(Boolean).join(" ");
-        const arrowActive = activeIdx > 0 && i === activeIdx - 1;
-        return `
-          <div class="${cls}" onclick="selectNode(${i})">
-            <div class="node-kicker ${n.changed ? 'new' : ''}">${n.kicker}</div>
-            <div class="node-title">${n.title}</div>
-            <div class="node-sub">${n.sub}</div>
-          </div>
-          ${i < NODES.length - 1 ? `
-            <div class="arrow ${arrowActive ? 'active' : ''}">
-              <span>${n.edge}</span>
-              <div class="arrow-track">
-                <div class="arrow-line"></div>
-                <div class="packet"></div>
-              </div>
-            </div>` : ""}
-        `;
-      }).join("");
-
-      const cur = NODES[selectedIdx];
-      document.getElementById("inspector").innerHTML = `
-        <div class="inspector-title">${cur.title} (${cur.kicker})</div>
-        <div class="inspector-desc">${cur.desc}</div>
-        <pre style="margin:0;"><code class="language-${cur.lang}" id="inspectorCode"></code></pre>
-      `;
-      const codeEl = document.getElementById("inspectorCode");
-      codeEl.textContent = cur.code;
-      if (window.hljs) hljs.highlightElement(codeEl);
-    }
-
-    window.selectNode = (i) => {
-      selectedIdx = i;
-      renderFlow();
-    };
-
-    document.getElementById("runBtn").onclick = () => {
-      if (timer) clearInterval(timer);
-      const scenario = document.getElementById("reqCase").value;
-      const statusEl = document.getElementById("flowStatus");
-      let step = 0;
-
-      const SCENARIOS = {
+    window.SCENARIOS = {
         member: {
           failAt: -1,
           steps: [
@@ -520,32 +213,9 @@ fun whoami(@CurrentMember(required = false) member: MemberInfo?): Map&lt;String,
           ]
         }
       };
-
-      const cfg = SCENARIOS[scenario];
-      const tick = () => {
-        const isLast = step === cfg.steps.length - 1;
-        const isBlocked = cfg.failAt >= 0 && isLast;
-        selectedIdx = Math.min(step, NODES.length - 1);
-        renderFlow(isBlocked ? -1 : step, isBlocked ? cfg.failAt : -1, step);
-
-        statusEl.style.display = "block";
-        statusEl.textContent = cfg.steps[step];
-        statusEl.className = "flow-status" + (isLast ? (isBlocked ? " err" : " ok") : "");
-
-        if (isLast) {
-          clearInterval(timer);
-          timer = null;
-        } else {
-          step++;
-        }
-      };
-
-      tick();
-      timer = setInterval(tick, 1400);
-    };
-
-    renderFlow();
-    if (window.hljs) hljs.highlightAll();
+    window.INTERVAL_MS = 1400;
   </script>
+  <script src="../assets/base.js"></script>
+  <script src="../assets/report.js"></script>
 </body>
 </html>
