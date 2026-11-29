@@ -1,4 +1,14 @@
 [ {
+  "date" : "2026-11-29",
+  "repo" : "arch-tech",
+  "pr" : 82,
+  "kind" : "spec",
+  "module" : "arch-config-starter · arch-api",
+  "title" : "동적 설정: 리스트 정본 해석 일원화, 커밋 후 전파, 리바인딩 원자성 정비",
+  "summary" : "리스트 정본을 모르면 적용을 거부하고, 변경 알림은 커밋 뒤에 발행한다",
+  "path" : "2026-11-29/pr-82-config-review-fixes-list-base-commit-propagation.html",
+  "prUrl" : "https://github.com/yuripapago/arch-tech/pull/82"
+}, {
   "date" : "2026-11-28",
   "repo" : "spring-ai-ops",
   "pr" : 138,
@@ -8,15 +18,6 @@
   "summary" : "포털·텔레그램·웹훅의 요청이 AgentTurnGateway 분기 → 툴 루프 → 승인 게이트를 지나 답이 되고, 되돌릴 수 없는 쓰기는 승인 카드에서 멈추는 구조",
   "path" : "2026-11-28/ai-ops-architecture.html",
   "prUrl" : "https://github.com/yuripapago/spring-ai-ops/pull/138"
-}, {
-  "date" : "2026-11-28",
-  "repo" : "arch-tech",
-  "pr" : 82,
-  "module" : "arch-config-starter",
-  "title" : "스펙 및 아키텍처 변경 사항",
-  "summary" : "PR #82는 새로운 API 엔드포인트 추가를 포함하며, 클라이언트와의 데이터 형식을 변경하였습니다.",
-  "path" : "2026-11-28/pr-82-feature-na.html",
-  "prUrl" : "https://github.com/yuripapago/arch-tech/pull/82"
 }, {
   "date" : "2026-11-28",
   "repo" : "arch-tech",
