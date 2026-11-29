@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light" />
+  <title>arch-config-starter 동적관제 모듈: 재기동 없이 설정을 바꾸는 흐름 — 모듈 리포트 · arch-config-starter 동적관제 모듈</title>
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("spec-docs-theme")||"a2ui"}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@400;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" />
+  <link rel="stylesheet" href="../assets/base.css" />
+  <link rel="stylesheet" href="../assets/report.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/kotlin.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/yaml.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/http.min.js"></script>
+</head>
+<body>
+  <article>
+    <div class="eyebrow">Spec Change Brief · arch-tech</div>
+    <h1>arch-config-starter 동적관제 모듈: 재기동 없이 설정을 바꾸는 흐름</h1>
+    <p class="lead">어드민에서 설정 키 하나를 바꾸면 몇 초 안에 모든 인스턴스가 새 값으로 돌아요. 이 글은 앱이 뜰 때 한 번, 실행 중에는 알림이나 폴링이 올 때마다 값을 받아서 검사하고 반영하는 순서를 따라가요.</p>
+    <div class="meta-line">2026년 11월 29일 · 모듈 <code>arch-config-starter</code> · 주제 <code>arch-config-starter 동적관제 모듈</code></div>
+
+    <!-- 1. 배경 -->
+    <section>
+      <h2>1. 배경</h2>
+      <p>기본 설정은 각 앱의 application.yml에 있어요. DB 테이블 config_entries에는 바꾼 값만 따로 덮어둬요. 그래서 DB가 죽어도 앱은 yml 값으로 뜨고, 키를 지우면 기본값으로 돌아가요. config_entries는 서비스·프로파일마다 한 줄이에요(UNIQUE(service, profile)). 바꾼 키와 값은 entries에, 목록 합치는 방식은 list_policies에 JSONB로 저장하고, version 숫자로 변경 여부를 판단해요. 변경 이력은 config_history 테이블에 쌓이는데, 트리거가 UPDATE·DELETE를 막아서 덧붙이기만 돼요. 롤백도 이력을 지우는 게 아니라 새 버전을 하나 더 만드는 식이에요. 요청 처리 스레드는 DB를 보지 않고 메모리에 들어 있는 현재 값 한 벌만 읽어요. 값을 가져와서 반영하는 일은 폴링 전용 스레드 하나가 맡아요. arch.config.* 자체는 어드민에서 바꿀 수 없어요. 설정을 못 읽어서 설정을 못 고치는 상황을 막으려는 거예요. 끄려면 ARCH_CONFIG_ENABLED를 바꾸고 재기동해야 해요.</p>
+    </section>
+
+    <!-- 2. 데이터 흐름 -->
+    <section>
+      <h2>2. 데이터 흐름</h2>
+      <div class="figure">
+        <div class="figure-controls">
+          <select id="reqCase" aria-label="요청 케이스"></select>
+          <button class="btn-run" id="runBtn">▶ 요청해보기</button>
+        </div>
+        <div class="flow-scroll">
+          <div id="flowRow"></div>
+        </div>
+        <div class="flow-status" id="flowStatus"></div>
+        <div class="inspector" id="inspector"></div>
+      </div>
+    </section>
+
+    <!-- 3. 정리 -->
+    <section>
+      <h2>3. 정리</h2>
+      <h3>이 적용으로 할 수 있게 된 것과 효과</h3>
+      <ul>
+        <li>설정 키 하나를 바꾸고 재배포·재기동 없이 Redis가 있으면 1초 안팎, 없어도 폴링 주기 안에 모든 인스턴스에 반영할 수 있어요</li>
+        <li>DB나 설정 서버가 죽어도 앱은 yml 값으로 뜨고, 실행 중이면 마지막으로 성공했던 값으로 계속 돌아요</li>
+        <li>마스킹 목록에 항목 하나를 넣어도 기본 목록이 사라지지 않아요. 기본 목록과 DB 값을 합쳐서 쓰고, 기본 목록을 모르면 아예 반영을 거부하기 때문이에요</li>
+        <li>인스턴스가 스스로 상태를 서버로 보내요. 그래서 서버가 인스턴스에 거꾸로 접속하지 않아도 어드민 화면에서 어느 인스턴스가 어떤 버전으로 도는지, yml 값으로 떠 있는지 확인할 수 있어요</li>
+      </ul>
+      <h3>소비 앱 설정 예(arch-api application.yml에서 주소만 바꿔 옮김). 의존성을 추가하고 이 설정만 넣으면 동작해요</h3>
+      <pre><code class="language-yaml">arch:
+  config:
+    enabled: ${ARCH_CONFIG_ENABLED:true}
+    service-name: arch-api
+    bootstrap-mode: ${ARCH_CONFIG_BOOTSTRAP_MODE:jdbc}
+    server-url: ${ARCH_CONFIG_SERVER_URL:http://&lt;config-host&gt;:8085}
+    poll-interval-ms: ${ARCH_CONFIG_POLL_INTERVAL_MS:10000}
+    redis-channel: ${ARCH_CONFIG_REDIS_CHANNEL:arch-config:changed}
+    fail-open: true
+    managed-prefixes:
+      - arch.logtrace
+      - arch.api.queue</code></pre>
+      <h3>스타터가 폴링 때 보내는 요청 모양이에요. ETag가 같으면 서버는 본문 없이 304로 답해요</h3>
+      <pre><code class="language-http">GET http://&lt;config-host&gt;:8085/api/v1/config/arch-api?profiles=default,local&amp;version=13 HTTP/1.1
+Accept: application/json
+If-None-Match: W/&quot;default-13,local-13&quot;</code></pre>
+      <h3>알아야 할 점과 주의사항</h3>
+      <ul>
+        <li>@Value로 주입한 값은 런타임에 바뀌지 않아요. 설정 빈을 생성자에서 받아 계속 들고 있는 필터·인터셉터도 예전 인스턴스를 계속 봐요. 이런 곳은 ConfigChangeListener를 구현해서 직접 값을 갈아끼워야 새 값이 적용돼요</li>
+        <li>yml에 없고 코드 기본값으로만 있는 목록을 합치기 방식으로 덮으려 하면 문서 전체가 BASE_UNKNOWN으로 거부돼요. META-INF/spring.factories에 com.arch.tech.config.policy.ConfigListBaseProvider를 등록하거나, yml에 기본 목록을 적거나, 정책을 REPLACE로 명시해야 해요</li>
+        <li>jdbc 모드여도 heartbeat는 arch.config.server-url로 보내요. 이 값이 비어 있으면 전송을 건너뛰어서, 어드민의 연결된 인스턴스 표에 그 인스턴스가 나타나지 않아요</li>
+        <li>arch.config.poll-interval-ms를 0으로 두면 폴링이 꺼지고 Redis 알림에만 의존해요. Pub/Sub은 메시지를 저장하지 않아서, 알림 하나를 놓치면 다음 변경이 올 때까지 예전 값으로 돌 수 있어요</li>
+      </ul>
+    </section>
+
+    <!-- 4. 연관이슈 -->
+    <section class="refs">
+      <h2>4. 연관이슈 및 참고 PR</h2>
+      <ul class="refs-list">
+        <li>이 리포트는 PR 1건이 아니라 레포 구조를 읽고 쓴 글이에요 — 근거는 각 칸의 설명과 코드예요.</li>
+      </ul>
+    </section>
+  </article>
+
+  <script>
+window.REPORT_FLOW = {"selected":0,"intervalMs":1400,"nodes":[{"id":"n0","layer":null,"kicker":"기동 1회","title":"ArchConfigEnvironmentPostProcessor","sub":"빈이 만들어지기 전에 DB 값을 맨 앞에 끼워 넣는 자리 · web/ArchConfigEnvironmentPostProcessor.kt","desc":"앱이 뜰 때 bootstrap-mode(http·jdbc·none)에 따라 설정 문서를 한 번 가져와요. 검사를 통과하면 그 값을 설정 목록 맨 앞(archConfigOverlay)에 끼워요. 그래서 @ConfigurationProperties가 처음 값을 읽는 순간부터 이미 새 값을 봐요. 실패하면 fail-open 설정에 따라 yml 값으로 뜨거나(LOCAL_FALLBACK), 기동 자체를 멈춰요.","code":"val snapshot = OverlayApplier.snapshotOf(\n    document = document,\n    environment = environment,\n    source = ConfigSnapshot.Source.REMOTE,\n    mergeKeys = properties.listMergeKeys,\n    now = Instant.now(),\n)\nOverlayApplier.apply(environment, snapshot)\nholder.set(snapshot)","lang":"kotlin","changed":false},{"id":"n1","layer":null,"kicker":"런타임 신호","title":"RedisConfigSubscriber · PollScheduler","sub":"값이 바뀌었다는 신호를 받아 새로고침을 시작하는 자리 · config/ArchConfigRedisAutoConfiguration.kt","desc":"arch-api는 DB 커밋이 끝난 뒤에 Redis 채널(redis-channel)로 알림을 보내요. 알림에는 서비스 이름과 버전만 있고 설정 값은 없어요. 앱은 자기 서비스 알림이면 바로 새로고침을 시작해요. Redis가 없거나 알림을 놓쳐도 폴링 스레드가 시작 직후 한 번, 그 뒤로는 poll-interval-ms마다(앞뒤로 20%씩 흔들어서) 다시 확인해요.","code":"if (properties.redisChannel.isBlank()) return null\nval template = templateProvider.ifAvailable ?: return null\nreturn RedisConfigSubscriber(template, properties.redisChannel) { message -\u003e\n    val service = runCatching {\n        (mapper.readValue(message, Map::class.java) as Map\u003c*, *\u003e)[\"service\"]?.toString()\n    }.getOrNull()\n    if (service == null || service == refresher.serviceName()) refresher.refresh(\"REDIS\")\n}","lang":"kotlin","changed":false},{"id":"n2","layer":null,"kicker":"가져오기","title":"ConfigRefresher.refresh","sub":"서버나 DB에서 최신 설정 문서를 가져오는 자리 · bind/ConfigRefresher.kt","desc":"지금 들고 있는 버전과 ETag를 같이 보내서 문서를 달라고 해요. http 모드는 arch-api의 GET /api/v1/config/{service}를 부르고, jdbc 모드는 config_entries에서 그 서비스의 profile·version·enabled·entries·list_policies를 직접 읽어서 default 다음 활성 프로파일 순서로 합쳐요. 바뀐 게 없으면 304(본문 없음)로 끝나고, 가져오다 실패하면 마지막으로 성공했던 값을 그대로 쓰면서 오류 사유만 남겨요.","code":"val outcome = try {\n    source.fetch(service, profiles, current.version, current.etag.ifBlank { null })\n} catch (e: Exception) {\n    val failed = current.copy(applyError = \"조회 실패: ${e.message}\")\n    holder.set(failed)\n    onSnapshot(failed)\n    log.warn(\"ARCH_CONFIG 조회 실패 — 마지막 정상 스냅샷으로 계속합니다: {}\", e.message)\n    return Outcome(Outcome.Status.FAILED, failed, e.message)\n}","lang":"kotlin","changed":false},{"id":"n3","layer":null,"kicker":"검사·반영","title":"ConfigRefresher.apply · OverlayApplier","sub":"문서 전체를 검사하고 통과하면 설정 값을 통째로 바꾸는 자리 · bind/ConfigRefresher.kt","desc":"버전이 지금보다 높지 않으면 무시해요. 그다음 서버와 똑같은 규칙(GuardRules)으로 키 문법, 보호된 키, 관리 대상 키, 비밀값 이름, 크기, 비면 안 되는 목록을 검사해요. 기본 목록을 알 수 없는데 합치기 방식(MERGE_UNION)으로 지정된 목록이 있어도 막아요(BASE_UNKNOWN). 하나라도 걸리면 문서 전체를 버려요. 통과하면 yml·코드에 적힌 기본 목록과 DB 값을 합쳐서 설정 목록을 한 번에 교체해요.","code":"val baseLists = ListBases.readAll(environment, document)\nval violations = guards.checkDocument(document, baseLists) +\n    ListBases.unknownMergeKeys(document, baseLists, properties.listMergeKeys).map { key -\u003e\n        GuardRules.Violation(\n            \"BASE_UNKNOWN\",\n            \"$key 의 정본 목록을 모른다 — MERGE_UNION 은 정본을 알아야 합집합이 성립한다. \" +\n                \"정본을 application.yml 에 두거나 정책을 REPLACE 로 명시하세요.\",\n            key,\n        )\n    }","lang":"kotlin","changed":false},{"id":"n4","layer":null,"kicker":"빈 갱신·보고","title":"ConfigurationRebindBridge.rebind","sub":"바뀐 키에 해당하는 설정 빈을 새 값으로 다시 만드는 자리 · bind/ConfigurationRebindBridge.kt","desc":"바뀐 키와 접두어가 겹치는 @ConfigurationProperties 빈을 버리고 새 값으로 다시 만들어요. 하나라도 실패하면 설정 값을 이전 버전으로 되돌리고 빈도 한 번 더 다시 만들어서 값이 섞이지 않게 해요. 성공하면 ConfigChangeListener를 바로 호출하고 ConfigChangedEvent를 발행해요. 결과가 성공이든 실패든 server-url이 있으면 PUT /api/v1/config/instances/{service}/{profile}로 지금 상태를 서버에 알려요(heartbeat).","code":"val previous = runCatching { context.getBean(name) }.getOrNull()\ntry {\n    factory.destroySingleton(name)\n    context.getBean(name)\n} catch (e: Exception) {\n    log.warn(\"ARCH_CONFIG 리바인딩 실패 — 이전 값으로 되돌립니다: {} ({})\", name, e.message)\n    failures += \"$name: ${e.message}\"\n    if (previous != null) runCatching { factory.registerSingleton(name, previous) }\n}","lang":"kotlin","changed":false}],"edges":[{"from":"n0","to":"n1","label":""},{"from":"n1","to":"n2","label":""},{"from":"n2","to":"n3","label":""},{"from":"n3","to":"n4","label":""}],"cases":[{"label":"[성공] 어드민에서 값을 저장했어요. 커밋 뒤 Redis 알림이 오거나 다음 폴링 때 더 높은 버전의 문서를 받아요. 검사를 통과하면 설정 빈이 새 값으로 다시 만들어지고(APPLIED), 재기동 없이 다음 요청부터 새 값으로 동작해요. 진단 화면에는 새 버전과 반영 경로(REDIS·POLL)가 보여요","outcome":"ok","failAt":-1,"end":"ok","steps":[{"node":"n0","text":"1/5 [ArchConfigEnvironmentPostProcessor] 빈이 만들어지기 전에 DB 값을 맨 앞에 끼워 넣는 자리 · web/ArchConfigEnvironmentPostProcessor.kt"},{"node":"n1","text":"2/5 [RedisConfigSubscriber · PollScheduler] 값이 바뀌었다는 신호를 받아 새로고침을 시작하는 자리 · config/ArchConfigRedisAutoConfiguration.kt"},{"node":"n2","text":"3/5 [ConfigRefresher.refresh] 서버나 DB에서 최신 설정 문서를 가져오는 자리 · bind/ConfigRefresher.kt"},{"node":"n3","text":"4/5 [ConfigRefresher.apply · OverlayApplier] 문서 전체를 검사하고 통과하면 설정 값을 통째로 바꾸는 자리 · bind/ConfigRefresher.kt"},{"node":"n4","text":"5/5 [ConfigurationRebindBridge.rebind] 바뀐 키에 해당하는 설정 빈을 새 값으로 다시 만드는 자리 · bind/ConfigurationRebindBridge.kt"},{"node":"n4","text":"✅ [성공] 어드민에서 값을 저장했어요. 커밋 뒤 Redis 알림이 오거나 다음 폴링 때 더 높은 버전의 문서를 받아요. 검사를 통과하면 설정 빈이 새 값으로 다시 만들어지고(APPLIED), 재기동 없이 다음 요청부터 새 값으로 동작해요. 진단 화면에는 새 버전과 반영 경로(REDIS·POLL)가 보여요"}]},{"label":"[거부] 문서에 보호된 키, 관리 대상이 아닌 키, 비밀값 이름, 빈 마스킹 목록이 있거나 기본 목록을 모르는 합치기 목록(BASE_UNKNOWN)이 하나라도 있어요. 이러면 문서 전체를 버리고(REJECTED) 이전 값으로 계속 돌아요. applyError에 사유가 남아서 heartbeat와 진단 화면에 그대로 보여요","outcome":"ok","failAt":-1,"end":"ok","steps":[{"node":"n0","text":"1/5 [ArchConfigEnvironmentPostProcessor] 빈이 만들어지기 전에 DB 값을 맨 앞에 끼워 넣는 자리 · web/ArchConfigEnvironmentPostProcessor.kt"},{"node":"n1","text":"2/5 [RedisConfigSubscriber · PollScheduler] 값이 바뀌었다는 신호를 받아 새로고침을 시작하는 자리 · config/ArchConfigRedisAutoConfiguration.kt"},{"node":"n2","text":"3/5 [ConfigRefresher.refresh] 서버나 DB에서 최신 설정 문서를 가져오는 자리 · bind/ConfigRefresher.kt"},{"node":"n3","text":"4/5 [ConfigRefresher.apply · OverlayApplier] 문서 전체를 검사하고 통과하면 설정 값을 통째로 바꾸는 자리 · bind/ConfigRefresher.kt"},{"node":"n4","text":"5/5 [ConfigurationRebindBridge.rebind] 바뀐 키에 해당하는 설정 빈을 새 값으로 다시 만드는 자리 · bind/ConfigurationRebindBridge.kt"},{"node":"n4","text":"✅ [거부] 문서에 보호된 키, 관리 대상이 아닌 키, 비밀값 이름, 빈 마스킹 목록이 있거나 기본 목록을 모르는 합치기 목록(BASE_UNKNOWN)이 하나라도 있어요. 이러면 문서 전체를 버리고(REJECTED) 이전 값으로 계속 돌아요. applyError에 사유가 남아서 heartbeat와 진단 화면에 그대로 보여요"}]},{"label":"[실패] 서버나 DB에서 문서를 못 가져왔거나, 설정 빈을 다시 만들다 예외가 났어요. 이전 버전 값으로 되돌리고(FAILED) 마지막으로 성공했던 값을 그대로 써요. 폴링 스레드는 멈추지 않고 다음 주기에 다시 시도해요","outcome":"fail","failAt":4,"end":"err","steps":[{"node":"n0","text":"1/5 [ArchConfigEnvironmentPostProcessor] 빈이 만들어지기 전에 DB 값을 맨 앞에 끼워 넣는 자리 · web/ArchConfigEnvironmentPostProcessor.kt"},{"node":"n1","text":"2/5 [RedisConfigSubscriber · PollScheduler] 값이 바뀌었다는 신호를 받아 새로고침을 시작하는 자리 · config/ArchConfigRedisAutoConfiguration.kt"},{"node":"n2","text":"3/5 [ConfigRefresher.refresh] 서버나 DB에서 최신 설정 문서를 가져오는 자리 · bind/ConfigRefresher.kt"},{"node":"n3","text":"4/5 [ConfigRefresher.apply · OverlayApplier] 문서 전체를 검사하고 통과하면 설정 값을 통째로 바꾸는 자리 · bind/ConfigRefresher.kt"},{"node":"n4","text":"5/5 [ConfigurationRebindBridge.rebind] 바뀐 키에 해당하는 설정 빈을 새 값으로 다시 만드는 자리 · bind/ConfigurationRebindBridge.kt"},{"node":"n4","text":"⛔ [실패] 서버나 DB에서 문서를 못 가져왔거나, 설정 빈을 다시 만들다 예외가 났어요. 이전 버전 값으로 되돌리고(FAILED) 마지막으로 성공했던 값을 그대로 써요. 폴링 스레드는 멈추지 않고 다음 주기에 다시 시도해요"}]},{"label":"[폴백] 앱이 뜰 때 설정 서버나 DB에 못 붙었거나 주소가 비어 있거나 검사에 실패했어요. fail-open이 true(기본)면 yml 값으로 뜨고 로그에 source=LOCAL_FALLBACK과 사유를 남겨요. false면 IllegalStateException으로 기동을 멈춰요","outcome":"fail","failAt":4,"end":"err","steps":[{"node":"n0","text":"1/5 [ArchConfigEnvironmentPostProcessor] 빈이 만들어지기 전에 DB 값을 맨 앞에 끼워 넣는 자리 · web/ArchConfigEnvironmentPostProcessor.kt"},{"node":"n1","text":"2/5 [RedisConfigSubscriber · PollScheduler] 값이 바뀌었다는 신호를 받아 새로고침을 시작하는 자리 · config/ArchConfigRedisAutoConfiguration.kt"},{"node":"n2","text":"3/5 [ConfigRefresher.refresh] 서버나 DB에서 최신 설정 문서를 가져오는 자리 · bind/ConfigRefresher.kt"},{"node":"n3","text":"4/5 [ConfigRefresher.apply · OverlayApplier] 문서 전체를 검사하고 통과하면 설정 값을 통째로 바꾸는 자리 · bind/ConfigRefresher.kt"},{"node":"n4","text":"5/5 [ConfigurationRebindBridge.rebind] 바뀐 키에 해당하는 설정 빈을 새 값으로 다시 만드는 자리 · bind/ConfigurationRebindBridge.kt"},{"node":"n4","text":"⛔ [폴백] 앱이 뜰 때 설정 서버나 DB에 못 붙었거나 주소가 비어 있거나 검사에 실패했어요. fail-open이 true(기본)면 yml 값으로 뜨고 로그에 source=LOCAL_FALLBACK과 사유를 남겨요. false면 IllegalStateException으로 기동을 멈춰요"}]}]};
+  </script>
+  <script src="../assets/base.js"></script>
+  <script src="../assets/report.js"></script>
+</body>
+</html>

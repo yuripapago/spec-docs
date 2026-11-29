@@ -13,6 +13,17 @@
   "repo" : "arch-tech",
   "pr" : 0,
   "kind" : "topic",
+  "topic" : "arch-config-starter 동적관제 모듈",
+  "module" : "arch-config-starter",
+  "title" : "arch-config-starter 동적관제 모듈: 재기동 없이 설정을 바꾸는 흐름",
+  "summary" : "DB에 덮어둔 설정 값을 Redis 알림과 폴링으로 받아서, 앱을 재기동하지 않고 반영해요",
+  "path" : "2026-11-29/topic-arch-config-dynamic-flow.html",
+  "repoUrl" : "https://github.com/yuripapago/arch-tech"
+}, {
+  "date" : "2026-11-29",
+  "repo" : "arch-tech",
+  "pr" : 0,
+  "kind" : "topic",
   "topic" : "쉐도우diff 모듈",
   "module" : "arch-shadow-diff",
   "title" : "쉐도우diff 모듈 전체 흐름 — 레거시 그림자 비교부터 안전 전환까지",
