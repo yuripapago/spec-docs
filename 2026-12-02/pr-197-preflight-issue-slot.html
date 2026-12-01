@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light" />
+  <title>승인 카드 전에 이슈 번호까지 확인하고, 진행 알약·인라인 코드 표시를 바로잡음 — PR #197</title>
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("spec-docs-theme")||"a2ui"}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@400;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" />
+  <link rel="stylesheet" href="../assets/base.css" />
+  <link rel="stylesheet" href="../assets/report.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/kotlin.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/yaml.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/http.min.js"></script>
+</head>
+<body>
+  <article>
+    <div class="eyebrow">Spec Change Brief · spring-ai-ops</div>
+    <h1>승인 카드 전에 이슈 번호까지 확인하고, 진행 알약·인라인 코드 표시를 바로잡음</h1>
+    <p class="lead">이슈 번호 없이 이슈 패치 승인 카드가 떠서, 사용자가 승인했는데도 작업이 바로 실패한 일이 실제로 있었어요. 그래서 카드를 띄우기 전에 하는 확인을 실제 실행 단계와 똑같이 엄격하게 맞췄고, 채팅 화면에서 진행 알약과 백틱 강조가 글을 가리거나 어긋나던 문제도 같이 고쳤어요.</p>
+    <div class="meta-line">2026년 12월 2일 · 모듈 <code>ops-app</code> · 기준 커밋 <code>8c7ae02f00</code></div>
+
+    <!-- 1. 배경 -->
+    <section>
+      <h2>1. 배경</h2>
+      <p>PR 본문에 적힌 일은 이래요. 사용자가 &quot;readme 한글자만 수정해서 pr 올려봐&quot;라고 보내자 이슈 패치 승인 카드가 떴고, 사용자가 승인했는데 작업은 &quot;필요한 정보가 비어 있어서 시작하지 않았어요&quot;라며 실패했어요. 카드를 띄우기 전 확인(AgentWorkflowService.preflight)은 지시문과 레포만 봤는데, 실제로 일을 넘겨받는 쪽(CcJobDelegator)은 이슈 번호까지 꼭 있어야 했거든요. 승인은 한 번 쓰면 끝이라, 값이 비어서 실패하면 그 승인은 그냥 날아가요. 코드 주석에도 &#39;실행 단계가 이 확인보다 느슨할 수는 있어도 더 엄격하면 안 된다&#39;고 적혀 있는데, 이슈 번호 하나에서 그게 뒤집혀 있었어요.</p>
+    </section>
+
+    <!-- 2. 데이터 흐름 -->
+    <section>
+      <h2>2. 데이터 흐름</h2>
+      <div class="figure">
+        <div class="figure-controls">
+          <select id="reqCase" aria-label="요청 케이스"></select>
+          <button class="btn-run" id="runBtn">▶ 요청해보기</button>
+        </div>
+        <div class="flow-scroll">
+          <div id="flowRow"></div>
+        </div>
+        <div class="flow-status" id="flowStatus"></div>
+        <div class="inspector" id="inspector"></div>
+      </div>
+    </section>
+
+    <!-- 3. 정리 -->
+    <section>
+      <h2>3. 정리</h2>
+      <h3>이 적용으로 할 수 있게 된 것과 효과</h3>
+      <ul>
+        <li>승인 버튼을 누른 뒤에야 &#39;정보가 비어 있다&#39;고 실패하는 일이 없어요. 빠진 이슈 번호는 카드를 띄우기 전에 물어봐요</li>
+        <li>카드 전에 묻는 문장이랑 실행할 때 묻는 문장이 같아서, 사용자는 어느 단계에서 멈춰도 같은 안내를 봐요</li>
+        <li>계획 실행이든 툴 루프든 승인 카드는 모두 requestApproval 한 곳을 지나요. 그래서 한쪽만 확인을 빠뜨리는 일이 다시 생기기 어려워요</li>
+        <li>진행 알약이 왼쪽에 작게 붙고 작업이 끝나면 바로 사라져서, 읽던 말풍선의 첫 줄을 가리지 않아요</li>
+      </ul>
+      <h3>진행 알약 위치와 &#39;끝나면 바로 사라지는지&#39;를 jsdom으로 확인해요</h3>
+      <pre><code class="language-bash">JSDOM_PATH=/path/to/jsdom node apps/ops-app/src/test/js/agent-chat-float-mini.test.js \
+  apps/ops-app/src/main/resources/static/agent-chat.html</code></pre>
+      <h3>백틱 짝 맞추기(홑 백틱·두 개짜리 백틱·짝 없는 백틱)를 jsdom으로 확인해요</h3>
+      <pre><code class="language-bash">JSDOM_PATH=/path/to/jsdom node apps/ops-app/src/test/js/agent-chat-inline-code.test.js \
+  apps/ops-app/src/main/resources/static/agent-chat.html</code></pre>
+      <h3>알아야 할 점과 주의사항</h3>
+      <ul>
+        <li>이슈 패치에는 여전히 이슈 번호가 꼭 있어야 해요. 바뀐 건 묻는 시점뿐이라, 이슈가 아직 없는 요청(&#39;readme 한 글자 고쳐서 PR&#39;)은 카드 대신 이슈 번호를 묻는 질문으로 멈춰요</li>
+        <li>툴 루프 경로에서는 카드 전 확인이 두 번 돌아요(루프에서 한 번, requestApproval에서 또 한 번). 코드 주석상 이 확인은 GitHub나 워커를 부르지 않아서 비용은 거의 없어요. 다만 확인 규칙을 새로 넣을 때는 외부 호출이 없게 유지해야 해요</li>
+        <li>확인 단계가 예외로 죽으면 카드 발급을 막지 않고 그냥 진행해요. 그때는 승인 뒤 실행 단계의 확인만 남아서, 승인 1회를 값 없이 쓰는 일이 다시 생길 수 있어요. 경고 로그 &#39;워크플로우 선검증 실패&#39;를 지켜봐 주세요</li>
+        <li>완료된 작업은 이제 알약으로 남지 않아요. 결과는 대화 말풍선과 작업 목록에서만 확인할 수 있어요</li>
+      </ul>
+    </section>
+
+    <!-- 4. 연관이슈 -->
+    <section class="refs">
+      <h2>4. 연관이슈 및 참고 PR</h2>
+      <ul class="refs-list">
+        <li><strong>PR #197 (본 리포트)</strong> · <a href="https://github.com/yuripapago/spring-ai-ops/pull/197" target="_blank" rel="noopener">https://github.com/yuripapago/spring-ai-ops/pull/197</a> — fix(agent): 승인 카드 전에 필수 슬롯을 보고, 알약·인라인 코드를 바로잡는다</li>
+      </ul>
+    </section>
+  </article>
+
+  <script>
+window.REPORT_FLOW = {"selected":0,"intervalMs":1400,"nodes":[{"id":"n0","layer":null,"kicker":"PR #197","title":"AgentPlanExecution.requestApproval","sub":"승인 카드를 발급하기 직전에 확인하는 자리 · service/AgentPlanExecution.kt","desc":"쓰기 툴 단계가 들어오면, 카드를 원장에 남기기 전에 먼저 tools.preflight로 빠진 값이 없는지 물어봐요. 빈 값이 있다고 답이 오면 카드를 만들지 않고 그 질문 문장을 Blocked로 돌려줘요. 계획 실행 쪽과 툴 루프 쪽(AgentToolLoopTurn) 모두 이 함수를 거쳐서 카드를 만들어요.","code":"val name = tool?.name ?: step.tool\nif (name != null) {\n\tval gap = runCatching {\n\t\ttools.preflight(\n\t\t\tAgentToolCall(\n\t\t\t\tname, normalizedArgs(step, intent), step.id,\n\t\t\t\tsessionId = sessionId,\n\t\t\t\tturnIntent = intent.intent.name,\n\t\t\t),\n\t\t)\n\t}.getOrNull()\n\tif (gap != null) {\n\t\twarnings += \"$name: 승인 카드 전 선검증에서 재료가 비어 카드를 만들지 않았다 — $gap\"\n\t\treturn ApprovalRequest.Blocked(gap)\n\t}\n}","lang":"kotlin","changed":true},{"id":"n1","layer":null,"kicker":"PR #197","title":"AgentToolGateway.preflight","sub":"워크플로우 툴만 골라 실행기에 넘기는 자리 · tool/AgentToolGateway.kt","desc":"툴 이름으로 카탈로그를 찾아서 워크플로우 툴일 때만 실행기(AgentWorkflowPort)에 확인을 맡겨요. 워크플로우가 아니거나, 실행기가 없거나, 확인하다 예외가 나면 null을 돌려줘서 카드 발급을 막지 않아요.","code":"override fun preflight(call: AgentToolCall): String? {\n\tval tool = AgentToolCatalog.find(call.tool, registry) ?: return null\n\tif (tool.backend != AgentToolBackend.WORKFLOW) return null\n\tval executor = workflows?.getIfAvailable() ?: return null\n\treturn runCatching {\n\t\texecutor.preflight(\n\t\t\tAgentWorkflowRequest(\n\t\t\t\tworkflow = tool.name,\n\t\t\t\targs = call.args,\n\t\t\t\tsessionId = call.sessionId,","lang":"kotlin","changed":true},{"id":"n2","layer":null,"kicker":"PR #197","title":"AgentWorkflowService.preflight","sub":"이슈 패치에 필요한 값을 순서대로 확인하는 자리 · service/AgentWorkflowService.kt","desc":"이슈 패치라면 지시문, 레포, 이슈 번호(issue 또는 issueNumber) 순서로 확인해요. 원래는 레포까지만 보고 통과시켰는데, 이제는 이슈 번호가 없으면 '어느 이슈를 고칠까요?'라는 질문을 돌려주고, 이 질문이 그대로 사용자 답이 돼요.","code":"CcJobModes.ISSUE_PATCH -\u003e when {\n\tinstructionOf(args) == null -\u003e instructionAsk()\n\telse -\u003e repoAsk(patchRepoAsk(), args[\"repo\"], required = true, request = request)\n\t\t?: if (number(args[\"issue\"] ?: args[\"issueNumber\"]) == null) issueAsk() else null\n}","lang":"kotlin","changed":true},{"id":"n3","layer":null,"kicker":"PR #197","title":"AgentWorkflowService.issuePatch","sub":"승인 뒤 실제로 일을 넘기는 자리 · service/AgentWorkflowService.kt","desc":"승인된 다음 실행할 때도 같은 순서로 다시 확인하고, 이슈 번호가 없으면 일을 넘기지 않고 카드 전 확인 때와 똑같은 issueAsk 문장으로 되물어요(MISSING_SLOT). 값이 다 있으면 이슈 번호를 담아서(CcBriefSlots.issueNumber) 코드 작업 쪽에 넘겨요.","code":"val instruction = instructionOf(request.args)\n\t?: return missing(instructionAsk())\nval fromContext = resolveRepo(request.args[\"repo\"]) == null \u0026\u0026 inferredRepo(request) != null\nval repo = repoOf(request)\n\t?: return missing(patchRepoAsk())\nval issue = number(request.args[\"issue\"] ?: request.args[\"issueNumber\"])\n\t?: return missing(issueAsk())\nval slots = CcBriefSlots(\n\ttask = instruction,\n\trepo = repo,\n\tmode = CcJobModes.ISSUE_PATCH,\n\tissueNumber = issue,","lang":"kotlin","changed":true},{"id":"n4","layer":null,"kicker":"PR #197","title":"syncJobFloat","sub":"채팅 화면 위쪽 진행 알약을 띄우고 걷는 자리 · static/agent-chat.html","desc":"작업이 지금 돌고 있을 때만 알약을 띄우고(jobPillFacts가 null이 아닐 때), 그동안은 대화 목록을 알약 높이만큼 아래로 내려서 첫 줄이 가려지지 않게 해요. 원래는 최근에 끝난 작업도 한동안 알약으로 남아 있었는데, 이제는 끝나는 즉시 사라져요. 알약 위치도 가운데에서 왼쪽(left: 12px)으로 옮겼어요.","code":"function syncJobFloat() {\n\tvar layer = $('jobFloat');\n\tif (!layer) return;\n\tvar busy = jobPillFacts() !== null;\n\tlayer.hidden = !busy;\n\tvar body = document.querySelector('.chat-body');\n\tif (body) body.classList.toggle('has-float', busy);\n\tif (layer.hidden) state.jobFloatOpen = false;\n\tpaintJobFloat();\n}","lang":"bash","changed":true}],"edges":[{"from":"n0","to":"n1","label":""},{"from":"n1","to":"n2","label":""},{"from":"n2","to":"n3","label":""},{"from":"n3","to":"n4","label":""}],"cases":[{"label":"[차단] 이슈 번호 없이 이슈 패치를 부탁함 — 승인 카드를 아예 만들지 않고 '어느 이슈를 고칠까요? 이슈 번호를 알려주시면…' 하고 되물어요. 그래서 사용자는 승인을 날리지 않고 번호만 더 알려주면 돼요","outcome":"ok","failAt":-1,"end":"ok","steps":[{"node":"n0","text":"1/5 [AgentPlanExecution.requestApproval] 승인 카드를 발급하기 직전에 확인하는 자리 · service/AgentPlanExecution.kt"},{"node":"n1","text":"2/5 [AgentToolGateway.preflight] 워크플로우 툴만 골라 실행기에 넘기는 자리 · tool/AgentToolGateway.kt"},{"node":"n2","text":"3/5 [AgentWorkflowService.preflight] 이슈 패치에 필요한 값을 순서대로 확인하는 자리 · service/AgentWorkflowService.kt"},{"node":"n3","text":"4/5 [AgentWorkflowService.issuePatch] 승인 뒤 실제로 일을 넘기는 자리 · service/AgentWorkflowService.kt"},{"node":"n4","text":"5/5 [syncJobFloat] 채팅 화면 위쪽 진행 알약을 띄우고 걷는 자리 · static/agent-chat.html"},{"node":"n4","text":"✅ [차단] 이슈 번호 없이 이슈 패치를 부탁함 — 승인 카드를 아예 만들지 않고 '어느 이슈를 고칠까요? 이슈 번호를 알려주시면…' 하고 되물어요. 그래서 사용자는 승인을 날리지 않고 번호만 더 알려주면 돼요"}]},{"label":"[성공] 지시문·레포·이슈 번호가 다 있음 — 카드 전 확인을 통과해서 승인 카드가 뜨고, 승인하면 이슈 번호가 담긴 채로 코드 작업에 넘어가요. 원래 되던 요청은 그대로 돼요","outcome":"ok","failAt":-1,"end":"ok","steps":[{"node":"n0","text":"1/5 [AgentPlanExecution.requestApproval] 승인 카드를 발급하기 직전에 확인하는 자리 · service/AgentPlanExecution.kt"},{"node":"n1","text":"2/5 [AgentToolGateway.preflight] 워크플로우 툴만 골라 실행기에 넘기는 자리 · tool/AgentToolGateway.kt"},{"node":"n2","text":"3/5 [AgentWorkflowService.preflight] 이슈 패치에 필요한 값을 순서대로 확인하는 자리 · service/AgentWorkflowService.kt"},{"node":"n3","text":"4/5 [AgentWorkflowService.issuePatch] 승인 뒤 실제로 일을 넘기는 자리 · service/AgentWorkflowService.kt"},{"node":"n4","text":"5/5 [syncJobFloat] 채팅 화면 위쪽 진행 알약을 띄우고 걷는 자리 · static/agent-chat.html"},{"node":"n4","text":"✅ [성공] 지시문·레포·이슈 번호가 다 있음 — 카드 전 확인을 통과해서 승인 카드가 뜨고, 승인하면 이슈 번호가 담긴 채로 코드 작업에 넘어가요. 원래 되던 요청은 그대로 돼요"}]},{"label":"[실패] 카드 전 확인 코드 자체가 예외를 던짐 — 경고 로그만 남기고 확인 없이 카드를 만들어요. 그래도 승인 뒤 실행할 때 같은 순서로 다시 확인하니까, 값이 비어 있으면 같은 질문 문장으로 멈춰요(MISSING_SLOT)","outcome":"fail","failAt":4,"end":"err","steps":[{"node":"n0","text":"1/5 [AgentPlanExecution.requestApproval] 승인 카드를 발급하기 직전에 확인하는 자리 · service/AgentPlanExecution.kt"},{"node":"n1","text":"2/5 [AgentToolGateway.preflight] 워크플로우 툴만 골라 실행기에 넘기는 자리 · tool/AgentToolGateway.kt"},{"node":"n2","text":"3/5 [AgentWorkflowService.preflight] 이슈 패치에 필요한 값을 순서대로 확인하는 자리 · service/AgentWorkflowService.kt"},{"node":"n3","text":"4/5 [AgentWorkflowService.issuePatch] 승인 뒤 실제로 일을 넘기는 자리 · service/AgentWorkflowService.kt"},{"node":"n4","text":"5/5 [syncJobFloat] 채팅 화면 위쪽 진행 알약을 띄우고 걷는 자리 · static/agent-chat.html"},{"node":"n4","text":"⛔ [실패] 카드 전 확인 코드 자체가 예외를 던짐 — 경고 로그만 남기고 확인 없이 카드를 만들어요. 그래도 승인 뒤 실행할 때 같은 순서로 다시 확인하니까, 값이 비어 있으면 같은 질문 문장으로 멈춰요(MISSING_SLOT)"}]},{"label":"[화면] 답변의 백틱이 홀수이거나 두 개짜리(``)가 섞임 — 원래는 강조가 한 칸씩 밀려서 엉뚱한 글자가 코드처럼 보였는데, 이제는 같은 길이 백틱끼리만 짝을 지어요. 짝이 없는 백틱은 글자 그대로 둬서 뒤쪽 강조가 어긋나지 않아요","outcome":"ok","failAt":-1,"end":"ok","steps":[{"node":"n0","text":"1/5 [AgentPlanExecution.requestApproval] 승인 카드를 발급하기 직전에 확인하는 자리 · service/AgentPlanExecution.kt"},{"node":"n1","text":"2/5 [AgentToolGateway.preflight] 워크플로우 툴만 골라 실행기에 넘기는 자리 · tool/AgentToolGateway.kt"},{"node":"n2","text":"3/5 [AgentWorkflowService.preflight] 이슈 패치에 필요한 값을 순서대로 확인하는 자리 · service/AgentWorkflowService.kt"},{"node":"n3","text":"4/5 [AgentWorkflowService.issuePatch] 승인 뒤 실제로 일을 넘기는 자리 · service/AgentWorkflowService.kt"},{"node":"n4","text":"5/5 [syncJobFloat] 채팅 화면 위쪽 진행 알약을 띄우고 걷는 자리 · static/agent-chat.html"},{"node":"n4","text":"✅ [화면] 답변의 백틱이 홀수이거나 두 개짜리(``)가 섞임 — 원래는 강조가 한 칸씩 밀려서 엉뚱한 글자가 코드처럼 보였는데, 이제는 같은 길이 백틱끼리만 짝을 지어요. 짝이 없는 백틱은 글자 그대로 둬서 뒤쪽 강조가 어긋나지 않아요"}]}]};
+  </script>
+  <script src="../assets/base.js"></script>
+  <script src="../assets/report.js"></script>
+</body>
+</html>

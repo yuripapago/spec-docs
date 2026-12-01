@@ -1,4 +1,13 @@
 [ {
+  "date" : "2026-12-02",
+  "repo" : "spring-ai-ops",
+  "pr" : 197,
+  "module" : "ops-app",
+  "title" : "승인 카드 전에 이슈 번호까지 확인하고, 진행 알약·인라인 코드 표시를 바로잡음",
+  "summary" : "이슈 패치는 이제 승인 카드를 띄우기 전에 이슈 번호부터 물어봐요. 승인 버튼을 눌렀는데 아무 일도 못 하고 끝나는 일이 없어져요",
+  "path" : "2026-12-02/pr-197-preflight-issue-slot.html",
+  "prUrl" : "https://github.com/yuripapago/spring-ai-ops/pull/197"
+}, {
   "date" : "2026-11-29",
   "repo" : "arch-tech",
   "pr" : 82,
