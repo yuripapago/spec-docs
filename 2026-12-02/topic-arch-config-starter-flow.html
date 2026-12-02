@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light" />
+  <title>arch-config-starter: 재기동 없이 설정 한 키를 모든 인스턴스에 반영하는 흐름 — 모듈 리포트 · arch-config-starter 흐름</title>
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("spec-docs-theme")||"a2ui"}catch(e){}</script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@400;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" />
+  <link rel="stylesheet" href="../assets/base.css" />
+  <link rel="stylesheet" href="../assets/report.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/kotlin.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/yaml.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/http.min.js"></script>
+</head>
+<body>
+  <article>
+    <div class="eyebrow">Spec Change Brief · arch-tech</div>
+    <h1>arch-config-starter: 재기동 없이 설정 한 키를 모든 인스턴스에 반영하는 흐름</h1>
+    <p class="lead">이 스타터는 각 앱의 application.yml을 기준 값으로 두고, DB(config_entries)에 저장한 바뀐 값만 그 위에 얹어요. 어드민에서 값을 저장하면 몇 초 안에 모든 인스턴스가 재기동 없이 새 값으로 다시 바인딩돼요.</p>
+    <div class="meta-line">2026년 12월 2일 · 모듈 <code>arch-config-starter</code> · 주제 <code>arch-config-starter 흐름</code></div>
+
+    <!-- 1. 배경 -->
+    <section>
+      <h2>1. 배경</h2>
+      <p>README에 따르면 타임아웃 하나를 바꾸려고 yml을 커밋하고, 리뷰를 받고, 재배포하고, 재기동까지 하는 과정이 너무 무거워서 이 스타터를 만들었어요. 그래서 기준 값은 늘 yml에 두고 DB에는 바뀐 값만 저장해요. 덕분에 DB가 없어도 앱은 yml 값으로 정상 기동하고, DB에서 키를 지우면 그냥 기본값으로 돌아가요. Spring Boot 4에서 EnvironmentChangeEvent와 ConfigurationPropertiesRebinder가 없어졌기 때문에, @ConfigurationProperties 빈을 다시 만드는 일도 스타터가 직접 해요(ConfigurationRebindBridge). 저장 테이블 config_entries는 (service, profile) 쌍마다 한 행(UNIQUE uq_config_entries)이고, 바뀐 값은 entries(JSONB), 리스트 병합 정책은 list_policies(JSONB), 문서 버전은 version 컬럼에 들어가요.</p>
+    </section>
+
+    <!-- 2. 데이터 흐름 -->
+    <section>
+      <h2>2. 데이터 흐름</h2>
+      <div class="figure">
+        <div class="figure-controls">
+          <select id="reqCase" aria-label="요청 케이스"></select>
+          <button class="btn-run" id="runBtn">▶ 요청해보기</button>
+        </div>
+        <div class="flow-scroll">
+          <div id="flowRow"></div>
+        </div>
+        <div class="flow-status" id="flowStatus"></div>
+        <div class="inspector" id="inspector"></div>
+      </div>
+    </section>
+
+    <!-- 3. 정리 -->
+    <section>
+      <h2>3. 정리</h2>
+      <h3>이 적용으로 할 수 있게 된 것과 효과</h3>
+      <ul>
+        <li>어드민에서 값을 저장하면 재기동이나 재배포 없이 모든 인스턴스가 새 값으로 돌아요. Redis 알림이 없거나 빠져도 폴링이 따라잡아요</li>
+        <li>DB나 설정 서버가 죽어도 앱은 yml 기본값으로 떠요. 그리고 어떤 값으로 떴는지 한 줄 로그와 heartbeat로 숨김없이 보여줘요</li>
+        <li>마스킹 필드처럼 지키는 역할을 하는 리스트는 기본적으로 기본 목록에 DB 값을 더하는 방식으로만 바뀌어서, 실수로 목록이 줄어들지 않아요</li>
+        <li>요청을 처리하는 스레드는 SnapshotHolder 참조만 한 번 읽어요. 그래서 요청 경로에서 DB를 조회하지 않고 락도 기다리지 않아요</li>
+      </ul>
+      <h3>소비하는 앱 쪽 설정 예 — jdbc 모드로 첫 바인딩 전에 DB 값을 읽고, Redis 알림과 폴링을 함께 써요</h3>
+      <pre><code class="language-yaml">arch:
+  config:
+    enabled: ${ARCH_CONFIG_ENABLED:true}
+    service-name: arch-api
+    bootstrap-mode: ${ARCH_CONFIG_BOOTSTRAP_MODE:jdbc}
+    server-url: ${ARCH_CONFIG_SERVER_URL:http://&lt;config-host&gt;:8085}
+    poll-interval-ms: ${ARCH_CONFIG_POLL_INTERVAL_MS:10000}
+    redis-channel: ${ARCH_CONFIG_REDIS_CHANNEL:arch-config:changed}
+    fail-open: true
+    managed-prefixes:
+      - arch.logtrace
+      - arch.api.queue</code></pre>
+      <h3>http 모드에서 폴링할 때 보내는 요청 — ETag가 같으면 서버가 304로 본문 없이 답해요</h3>
+      <pre><code class="language-http">GET http://&lt;config-host&gt;:8085/api/v1/config/arch-api?profiles=default,local&amp;version=13 HTTP/1.1
+Accept: application/json
+If-None-Match: W/&quot;default-13,local-13&quot;</code></pre>
+      <h3>알아야 할 점과 주의사항</h3>
+      <ul>
+        <li>@ConfigurationProperties로 읽는 값만 바뀌어요. @Value로 주입받은 값은 재기동하기 전까지 그대로예요. 빈을 붙잡아 두는 필터·인터셉터는 ConfigChangeListener를 구현하지 않으면 계속 옛 값을 써요</li>
+        <li>기본 목록이 코드에만 있는 리스트를 기본 병합 정책으로 덮으려면 yml에 목록을 적어 두거나, META-INF/spring.factories의 com.arch.tech.config.policy.ConfigListBaseProvider 키로 기본 목록을 등록해야 해요. 그렇지 않으면 BASE_UNKNOWN으로 문서 전체가 거부돼서 같은 문서에 있는 다른 키도 반영되지 않아요</li>
+        <li>arch.config.* 자체는 DB 값으로 바꿀 수 없어요. 문제가 생기면 ARCH_CONFIG_ENABLED=false로 재기동하는 것이 유일한 탈출구예요. arch.config.fail-open을 false로 두면 설정 서버나 DB에 닿지 못할 때 앱이 아예 뜨지 않아요</li>
+        <li>poll-interval-ms를 0으로 두면 Redis 알림만 받아요. 그런데 Pub/Sub 메시지는 저장되지 않아서, 빠진 변경은 다시 따라잡지 못해요. 그리고 heartbeat는 server-url이 비어 있으면 보내지 않으니, jdbc 모드라도 server-url을 비워 두면 어드민의 인스턴스 표가 비어요</li>
+      </ul>
+    </section>
+
+    <!-- 4. 연관이슈 -->
+    <section class="refs">
+      <h2>4. 연관이슈 및 참고 PR</h2>
+      <ul class="refs-list">
+        <li>이 리포트는 PR 1건이 아니라 레포 구조를 읽고 쓴 글이에요 — 근거는 각 칸의 설명과 코드예요.</li>
+      </ul>
+    </section>
+  </article>
+
+  <script>
+window.REPORT_FLOW = {"selected":0,"intervalMs":1400,"nodes":[{"id":"n0","layer":null,"kicker":"기동 1회","title":"ArchConfigEnvironmentPostProcessor.postProcessEnvironment","sub":"빈이 만들어지기 전에 DB 값을 설정 맨 앞에 끼우는 자리 · web/ArchConfigEnvironmentPostProcessor.kt","desc":"앱이 뜰 때 arch.config.* 설정을 읽고, bootstrap-mode(http·jdbc·none)에 맞는 방법으로 문서를 한 번 가져와요. 검증을 통과하면 archConfigOverlay라는 설정 묶음을 맨 앞에 넣기 때문에, 처음 바인딩할 때부터 DB에 저장된 값이 반영돼요. 실패하면 fail-open 설정에 따라 yml 값으로 기동하거나(LOCAL_FALLBACK) 기동을 멈춰요.","code":"val snapshot = OverlayApplier.snapshotOf(\n    document = document,\n    environment = environment,\n    source = ConfigSnapshot.Source.REMOTE,\n    mergeKeys = properties.listMergeKeys,\n    now = Instant.now(),\n)\nOverlayApplier.apply(environment, snapshot)\nholder.set(snapshot)","lang":"kotlin","changed":false},{"id":"n1","layer":null,"kicker":"실행 중 트리거","title":"RedisConfigSubscriber · PollScheduler","sub":"값이 바뀌었다는 신호를 받아 다시 읽게 하는 자리 · config/ArchConfigRedisAutoConfiguration.kt","desc":"Redis 채널(arch.config.redis-channel)로 들어오는 알림에는 문서가 없고 service 같은 정보만 있어요. 서비스 이름이 내 것과 같거나 알 수 없으면 refresh(\"REDIS\")를 불러요. Redis 알림이 빠지는 경우에 대비해, 전용 스레드 하나가 시작 직후 한 번 돌고 그 뒤로는 poll-interval-ms 주기(±20%)마다 refresh(\"POLL\")를 불러서 놓친 변경을 따라잡아요.","code":"if (properties.redisChannel.isBlank()) return null\nval template = templateProvider.ifAvailable ?: return null\nreturn RedisConfigSubscriber(template, properties.redisChannel) { message -\u003e\n    val service = runCatching {\n        (mapper.readValue(message, Map::class.java) as Map\u003c*, *\u003e)[\"service\"]?.toString()\n    }.getOrNull()\n    if (service == null || service == refresher.serviceName()) refresher.refresh(\"REDIS\")\n}","lang":"kotlin","changed":false},{"id":"n2","layer":null,"kicker":"문서 조회","title":"JdbcConfigReader.fetch · HttpConfigFetcher.fetch","sub":"DB나 설정 서버에서 최신 문서를 읽어오는 자리 · fetch/JdbcConfigReader.kt","desc":"jdbc 모드에서는 config_entries에서 service가 같은 행의 profile, version, enabled, entries, list_policies를 읽어요. 그다음 default부터 활성 프로파일 순서로 합쳐서, 뒤에 오는 프로파일 값이 앞 값을 덮어요. 합친 문서의 버전은 프로파일별 버전 중 가장 큰 값이고, 변경 여부는 프로파일별 버전을 이어 붙인 ETag로 판단해요. ETag가 그대로면 '바뀐 것 없음'(NotModified)으로 바로 끝나요. http 모드에서는 GET /api/v1/config/{service}에 If-None-Match를 붙여 보내고, 서버가 304를 주면 본문 없이 끝나요.","code":"order.forEach { profile -\u003e\n    val row = rows[profile] ?: return@forEach\n    profileVersions[profile] = row.version\n    enabled = enabled \u0026\u0026 row.enabled\n    etagParts += \"$profile-${row.version}\"\n    entries.putAll(ConfigJson.parseEntries(row.entriesJson))\n    policies.putAll(ConfigJson.parsePolicies(row.policiesJson))\n}","lang":"kotlin","changed":false},{"id":"n3","layer":null,"kicker":"검증·적용","title":"ConfigRefresher.apply · OverlayApplier.resolve","sub":"문서를 검사하고 리스트를 합쳐 설정에 얹는 자리 · snapshot/OverlayApplier.kt","desc":"버전이 지금보다 높을 때만 진행해요. 먼저 서버와 똑같은 검사 규칙(GuardRules)으로 다시 검사하고, 하나라도 걸리면 문서 전체를 버려요. 리스트 값은 yml과 코드에 적힌 기본 목록(ListBases)을 기준으로, 기본 정책이면 기본 목록 뒤에 DB 값을 붙여 합치고, REPLACE 정책이면 DB 값으로 통째로 바꿔요. 기본 목록을 모르는 리스트를 합치려고 하면 BASE_UNKNOWN으로 거부해요. 통과하면 archConfigOverlay 묶음을 같은 자리에서 새 값으로 교체해요.","code":"is ConfigValue.Items -\u003e {\n    val policy = ListBases.policyOf(document, key, mergeKeys)\n    val base = ListBases.read(environment, key)\n    if (base == null \u0026\u0026 policy == ListPolicy.MERGE_UNION) throw UnknownListBaseException(key)\n    val effective = ListMerger.resolve(base ?: emptyList(), value.items, policy)\n    lists[key] = effective\n    overlay[key] = effective.joinToString(\",\")\n}","lang":"kotlin","changed":false},{"id":"n4","layer":null,"kicker":"반영·알림","title":"ConfigurationRebindBridge.rebind · ConfigChangeListener","sub":"바뀐 키에 해당하는 설정 빈을 새로 만들고 알리는 자리 · bind/ConfigRefresher.kt","desc":"바뀐 키와 접두어가 겹치는 @ConfigurationProperties 빈을 버렸다가 새로 만들어요. 하나라도 실패하면 설정 묶음과 빈을 모두 이전 값으로 되돌려요. 성공하면 새 스냅샷을 SnapshotHolder에 넣어요. 그다음 ConfigChangeListener 빈(예: logtrace·ratelimit 스타터)을 바로 호출하고, ConfigChangedEvent도 발행해요. 마지막으로 PUT /api/v1/config/instances/{service}/{profile}로 이 인스턴스의 상태를 서버에 보고해요.","code":"val applied = next.withoutError()\nholder.set(applied)\nval event = ConfigChangedEvent(service = service, profiles = profiles, version = applied.version, changedKeys = changedKeys, snapshot = applied)\nlisteners.forEach { listener -\u003e\n    runCatching { listener.onConfigChanged(event) }\n        .onFailure { log.warn(\"ARCH_CONFIG 확장점 호출 실패: {}\", it.message) }\n}\npublish(event)\nonSnapshot(applied)","lang":"kotlin","changed":false}],"edges":[{"from":"n0","to":"n1","label":""},{"from":"n1","to":"n2","label":""},{"from":"n2","to":"n3","label":""},{"from":"n3","to":"n4","label":""}],"cases":[{"label":"[성공] 더 높은 버전의 문서가 오고 검사도 통과 — 설정 묶음을 교체하고 관련 설정 빈을 새로 만들어요(APPLIED). 그래서 재기동 없이 다음 요청부터 새 값이 쓰이고, 어드민의 인스턴스 표에는 새 버전이 떠요","outcome":"ok","failAt":-1,"end":"ok","steps":[{"node":"n0","text":"1/5 [ArchConfigEnvironmentPostProcessor.postProcessEnvironment] 빈이 만들어지기 전에 DB 값을 설정 맨 앞에 끼우는 자리 · web/ArchConfigEnvironmentPostProcessor.kt"},{"node":"n1","text":"2/5 [RedisConfigSubscriber · PollScheduler] 값이 바뀌었다는 신호를 받아 다시 읽게 하는 자리 · config/ArchConfigRedisAutoConfiguration.kt"},{"node":"n2","text":"3/5 [JdbcConfigReader.fetch · HttpConfigFetcher.fetch] DB나 설정 서버에서 최신 문서를 읽어오는 자리 · fetch/JdbcConfigReader.kt"},{"node":"n3","text":"4/5 [ConfigRefresher.apply · OverlayApplier.resolve] 문서를 검사하고 리스트를 합쳐 설정에 얹는 자리 · snapshot/OverlayApplier.kt"},{"node":"n4","text":"5/5 [ConfigurationRebindBridge.rebind · ConfigChangeListener] 바뀐 키에 해당하는 설정 빈을 새로 만들고 알리는 자리 · bind/ConfigRefresher.kt"},{"node":"n4","text":"✅ [성공] 더 높은 버전의 문서가 오고 검사도 통과 — 설정 묶음을 교체하고 관련 설정 빈을 새로 만들어요(APPLIED). 그래서 재기동 없이 다음 요청부터 새 값이 쓰이고, 어드민의 인스턴스 표에는 새 버전이 떠요"}]},{"label":"[변화 없음] ETag가 같거나(304·NotModified) 버전이 같거나 더 낮음 — 스냅샷은 그대로 두고 조회 시각만 갱신해요(UNCHANGED). 순서가 뒤바뀐 옛 알림이 와도 예전 값으로 되돌아가지 않아요","outcome":"ok","failAt":-1,"end":"ok","steps":[{"node":"n0","text":"1/5 [ArchConfigEnvironmentPostProcessor.postProcessEnvironment] 빈이 만들어지기 전에 DB 값을 설정 맨 앞에 끼우는 자리 · web/ArchConfigEnvironmentPostProcessor.kt"},{"node":"n1","text":"2/5 [RedisConfigSubscriber · PollScheduler] 값이 바뀌었다는 신호를 받아 다시 읽게 하는 자리 · config/ArchConfigRedisAutoConfiguration.kt"},{"node":"n2","text":"3/5 [JdbcConfigReader.fetch · HttpConfigFetcher.fetch] DB나 설정 서버에서 최신 문서를 읽어오는 자리 · fetch/JdbcConfigReader.kt"},{"node":"n3","text":"4/5 [ConfigRefresher.apply · OverlayApplier.resolve] 문서를 검사하고 리스트를 합쳐 설정에 얹는 자리 · snapshot/OverlayApplier.kt"},{"node":"n4","text":"5/5 [ConfigurationRebindBridge.rebind · ConfigChangeListener] 바뀐 키에 해당하는 설정 빈을 새로 만들고 알리는 자리 · bind/ConfigRefresher.kt"},{"node":"n4","text":"✅ [변화 없음] ETag가 같거나(304·NotModified) 버전이 같거나 더 낮음 — 스냅샷은 그대로 두고 조회 시각만 갱신해요(UNCHANGED). 순서가 뒤바뀐 옛 알림이 와도 예전 값으로 되돌아가지 않아요"}]},{"label":"[거부] 관리 대상 밖 키, 보호된 접두어, 기본 목록을 모르는 리스트(BASE_UNKNOWN) 같은 검사 위반 — 일부만 적용하지 않고 문서 전체를 버려요(REJECTED). 실행 중이라면 이전 값을 그대로 쓰고 applyError에 사유가 남고, 기동 중이라면 yml 값으로 떠요(LOCAL_FALLBACK). fail-open=false면 IllegalStateException으로 기동이 멈춰요","outcome":"ok","failAt":-1,"end":"ok","steps":[{"node":"n0","text":"1/5 [ArchConfigEnvironmentPostProcessor.postProcessEnvironment] 빈이 만들어지기 전에 DB 값을 설정 맨 앞에 끼우는 자리 · web/ArchConfigEnvironmentPostProcessor.kt"},{"node":"n1","text":"2/5 [RedisConfigSubscriber · PollScheduler] 값이 바뀌었다는 신호를 받아 다시 읽게 하는 자리 · config/ArchConfigRedisAutoConfiguration.kt"},{"node":"n2","text":"3/5 [JdbcConfigReader.fetch · HttpConfigFetcher.fetch] DB나 설정 서버에서 최신 문서를 읽어오는 자리 · fetch/JdbcConfigReader.kt"},{"node":"n3","text":"4/5 [ConfigRefresher.apply · OverlayApplier.resolve] 문서를 검사하고 리스트를 합쳐 설정에 얹는 자리 · snapshot/OverlayApplier.kt"},{"node":"n4","text":"5/5 [ConfigurationRebindBridge.rebind · ConfigChangeListener] 바뀐 키에 해당하는 설정 빈을 새로 만들고 알리는 자리 · bind/ConfigRefresher.kt"},{"node":"n4","text":"✅ [거부] 관리 대상 밖 키, 보호된 접두어, 기본 목록을 모르는 리스트(BASE_UNKNOWN) 같은 검사 위반 — 일부만 적용하지 않고 문서 전체를 버려요(REJECTED). 실행 중이라면 이전 값을 그대로 쓰고 applyError에 사유가 남고, 기동 중이라면 yml 값으로 떠요(LOCAL_FALLBACK). fail-open=false면 IllegalStateException으로 기동이 멈춰요"}]},{"label":"[실패] 문서 조회 실패나 빈 재바인딩 실패 — 마지막으로 정상이던 스냅샷을 유지하거나 되돌려요(FAILED). 사유는 applyError로 heartbeat에 실려 화면에 보이고, 다음 폴링 때 다시 시도해요","outcome":"fail","failAt":4,"end":"err","steps":[{"node":"n0","text":"1/5 [ArchConfigEnvironmentPostProcessor.postProcessEnvironment] 빈이 만들어지기 전에 DB 값을 설정 맨 앞에 끼우는 자리 · web/ArchConfigEnvironmentPostProcessor.kt"},{"node":"n1","text":"2/5 [RedisConfigSubscriber · PollScheduler] 값이 바뀌었다는 신호를 받아 다시 읽게 하는 자리 · config/ArchConfigRedisAutoConfiguration.kt"},{"node":"n2","text":"3/5 [JdbcConfigReader.fetch · HttpConfigFetcher.fetch] DB나 설정 서버에서 최신 문서를 읽어오는 자리 · fetch/JdbcConfigReader.kt"},{"node":"n3","text":"4/5 [ConfigRefresher.apply · OverlayApplier.resolve] 문서를 검사하고 리스트를 합쳐 설정에 얹는 자리 · snapshot/OverlayApplier.kt"},{"node":"n4","text":"5/5 [ConfigurationRebindBridge.rebind · ConfigChangeListener] 바뀐 키에 해당하는 설정 빈을 새로 만들고 알리는 자리 · bind/ConfigRefresher.kt"},{"node":"n4","text":"⛔ [실패] 문서 조회 실패나 빈 재바인딩 실패 — 마지막으로 정상이던 스냅샷을 유지하거나 되돌려요(FAILED). 사유는 applyError로 heartbeat에 실려 화면에 보이고, 다음 폴링 때 다시 시도해요"}]}]};
+  </script>
+  <script src="../assets/base.js"></script>
+  <script src="../assets/report.js"></script>
+</body>
+</html>

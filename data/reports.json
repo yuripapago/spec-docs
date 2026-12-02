@@ -8,6 +8,17 @@
   "path" : "2026-12-02/pr-197-preflight-issue-slot.html",
   "prUrl" : "https://github.com/yuripapago/spring-ai-ops/pull/197"
 }, {
+  "date" : "2026-12-02",
+  "repo" : "arch-tech",
+  "pr" : 0,
+  "kind" : "topic",
+  "topic" : "arch-config-starter 흐름",
+  "module" : "arch-config-starter",
+  "title" : "arch-config-starter: 재기동 없이 설정 한 키를 모든 인스턴스에 반영하는 흐름",
+  "summary" : "yml을 기준으로 두고, DB에 덮어둔 값을 기동 때와 실행 중에 검증한 뒤 얹어요",
+  "path" : "2026-12-02/topic-arch-config-starter-flow.html",
+  "repoUrl" : "https://github.com/yuripapago/arch-tech"
+}, {
   "date" : "2026-11-29",
   "repo" : "arch-tech",
   "pr" : 82,
