@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>분당 정자 500m — 실측 화이트박스 모형</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div class="vignette" aria-hidden="true"></div>
+
+<header class="head">
+  <h1>분당 정자 <span>500m</span></h1>
+  <p class="sub">실측 화이트박스 모형 · Step 2 Vehicles &amp; Commute</p>
+</header>
+
+<section class="facts" id="facts" aria-label="실측 요약">
+  <button class="facts-toggle" id="factsToggle" aria-expanded="true">실측 요약</button>
+  <dl id="factsBody">
+    <div><dt>판(Plate)</dt><dd>500 × 500 m</dd></div>
+    <div><dt>그린팩토리</dt><dd id="f-gf">—</dd></div>
+    <div><dt>네이버 1784</dt><dd id="f-1784">—</dd></div>
+    <div><dt>불정교</dt><dd id="f-bridge">—</dd></div>
+    <div><dt>탄천 수면</dt><dd id="f-water">—</dd></div>
+    <div><dt>지형 단차</dt><dd>수면 0 → 둔치 2.0 → 대지 5.6 m</dd></div>
+    <div><dt>차량 · 보행자</dt><dd id="f-traffic">—</dd></div>
+  </dl>
+  <p class="src">외곽선·도로: OpenStreetMap 실측(2026-12-15) · 높이: OSM 태그 + 공개자료 대조 · 둔치고는 모형 설정값</p>
+</section>
+
+<div class="navbar">
+  <nav class="views" aria-label="시점">
+    <button data-view="0" class="on">전경</button>
+    <button data-view="1">그린팩토리 · 1784</button>
+    <button data-view="2">출근길</button>
+    <button data-view="3">탄천</button>
+    <button data-view="4">탑뷰</button>
+  </nav>
+  <button class="motion" id="motionToggle" aria-pressed="false"
+          aria-label="움직임 일시정지" title="움직임 재생 / 일시정지">❚❚</button>
+</div>
+
+<div class="scalebar" id="scalebar">
+  <div class="bar"><span id="barLine"></span></div>
+  <span id="barLabel">100 m</span>
+</div>
+
+<p class="hint">드래그 회전 · 휠/핀치 확대 · 우클릭·두 손가락 이동</p>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="data.js"></script>
+<script src="traffic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

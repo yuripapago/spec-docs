@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>정자동 · 분당 — 3D 디오라마</title>
+<meta name="description" content="분당 정자동 테크 벨트(약 1km × 1km) 3D 인터랙티브 디오라마 — 그린팩토리, 1784, 두산타워, 탄천, HD현대 GRC, 한국잡월드.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="scene" aria-label="분당 정자동 3D 디오라마 (드래그로 회전, 휠로 확대)"></canvas>
+
+  <header id="badge">
+    <p class="kicker">BUNDANG · JEONGJA</p>
+    <h1>정자동 · 분당</h1>
+    <p class="sub">1 km × 1 km · 3D 디오라마</p>
+  </header>
+
+  <div id="topActions">
+    <button id="labelsToggle" class="chip ghost on" type="button" aria-pressed="true">라벨</button>
+    <button id="resetView" class="chip ghost" type="button">시점 초기화</button>
+  </div>
+
+  <div id="tooltip" hidden></div>
+
+  <aside id="info" hidden aria-live="polite">
+    <button id="infoClose" type="button" aria-label="정보 닫기">×</button>
+    <p id="infoKicker">LANDMARK</p>
+    <h2 id="infoName"></h2>
+    <ul id="infoMeta"></ul>
+    <p id="infoDesc"></p>
+  </aside>
+
+  <section id="panel" aria-label="디오라마 조작">
+    <div class="row presets" id="presetRow" role="group" aria-label="카메라 프리셋"></div>
+    <div class="row controls">
+      <div class="seasons" id="seasonRow" role="group" aria-label="계절"></div>
+      <div class="time">
+        <button id="playBtn" class="icon" type="button" aria-label="재생" aria-pressed="false">❚❚</button>
+        <div class="slider-wrap">
+          <input id="timeSlider" type="range" min="0" max="24" step="0.05" value="15" aria-label="시간 (00시 ~ 24시)">
+        </div>
+        <output id="clock" for="timeSlider">15:00</output>
+        <div class="speeds" id="speedRow" role="group" aria-label="재생 배속"></div>
+      </div>
+    </div>
+    <p class="hint">드래그 회전 · 휠/핀치 확대 · 우클릭·두 손가락 이동 · 건물을 탭하면 정보</p>
+  </section>
+</main>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

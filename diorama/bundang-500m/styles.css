@@ -1,0 +1,265 @@
+/* 분당 정자 500m — 실측 화이트박스 모형
+   단일 스튜디오 조명 · 미니어처 건축 모형 톤. UI는 최소한만. */
+
+:root {
+  --ink: #3b3833;
+  --ink-soft: #6f6a61;
+  --ink-faint: #97918a;
+  --line: rgba(84, 78, 68, 0.16);
+  --panel: rgba(252, 251, 248, 0.82);
+  --panel-solid: #fbfaf7;
+  --accent: #5b6a5a;
+  font-size: 16px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #eeece7;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo",
+               "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+/* 스튜디오 배경의 아주 옅은 비네트 (모형 사진 느낌) */
+.vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(130% 105% at 50% 42%,
+              rgba(255, 255, 255, 0) 46%, rgba(120, 112, 98, 0.12) 100%);
+  mix-blend-mode: multiply;
+}
+
+/* ── 제목 ─────────────────────────────────────────── */
+.head {
+  position: fixed;
+  top: max(22px, env(safe-area-inset-top));
+  left: 26px;
+  pointer-events: none;
+}
+.head h1 {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.head h1 span {
+  font-weight: 400;
+  color: var(--ink-soft);
+  margin-left: 2px;
+}
+.head .sub {
+  margin: 5px 0 0;
+  font-size: 0.74rem;
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+  text-transform: uppercase;
+}
+
+/* ── 실측 요약 ─────────────────────────────────────── */
+.facts {
+  position: fixed;
+  left: 26px;
+  bottom: 26px;
+  width: 292px;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--panel);
+  backdrop-filter: blur(14px) saturate(1.1);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  box-shadow: 0 10px 30px rgba(70, 64, 54, 0.07);
+}
+.facts-toggle {
+  all: unset;
+  display: block;
+  width: 100%;
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  cursor: pointer;
+  padding-bottom: 8px;
+}
+.facts dl { margin: 0; }
+.facts dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 5px 0;
+  border-top: 1px solid rgba(84, 78, 68, 0.07);
+}
+.facts dl > div:first-child { border-top: none; }
+.facts dt {
+  font-size: 0.76rem;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.facts dd {
+  margin: 0;
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--ink);
+}
+.facts .src {
+  margin: 10px 0 0;
+  font-size: 0.62rem;
+  line-height: 1.5;
+  color: var(--ink-faint);
+}
+.facts.collapsed dl,
+.facts.collapsed .src { display: none; }
+.facts.collapsed { padding-bottom: 12px; }
+.facts.collapsed .facts-toggle { padding-bottom: 0; }
+
+/* ── 시점 프리셋 + 움직임 ───────────────────────────── */
+.navbar {
+  position: fixed;
+  left: 50%;
+  bottom: 30px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+}
+.views {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  backdrop-filter: blur(14px) saturate(1.1);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  box-shadow: 0 10px 30px rgba(70, 64, 54, 0.08);
+  min-width: 0;
+}
+.views button {
+  all: unset;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 0.79rem;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+.views button:hover { color: var(--ink); background: rgba(90, 100, 90, 0.06); }
+.views button.on {
+  background: #46443e;
+  color: #fbfaf7;
+}
+
+/* 움직임 재생/일시정지 — 프리셋 바 옆의 작은 버튼 1개 */
+.motion {
+  all: unset;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  backdrop-filter: blur(14px) saturate(1.1);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  box-shadow: 0 10px 30px rgba(70, 64, 54, 0.08);
+  color: var(--ink-soft);
+  font-size: 0.68rem;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+.motion:hover { color: var(--ink); background: rgba(90, 100, 90, 0.07); }
+.motion.paused { background: #46443e; color: #fbfaf7; }
+
+/* ── 축척 막대 ─────────────────────────────────────── */
+.scalebar {
+  position: fixed;
+  right: 26px;
+  bottom: 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  pointer-events: none;
+}
+.scalebar .bar {
+  height: 7px;
+  border: 1px solid rgba(80, 74, 64, 0.5);
+  border-top: none;
+}
+.scalebar span#barLine { display: block; height: 100%; }
+.scalebar span#barLabel {
+  font-size: 0.66rem;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.hint {
+  position: fixed;
+  right: 26px;
+  bottom: 66px;
+  margin: 0;
+  font-size: 0.66rem;
+  letter-spacing: 0.02em;
+  color: var(--ink-faint);
+  text-align: right;
+  pointer-events: none;
+}
+
+/* ── 좁은 화면 ─────────────────────────────────────── */
+@media (max-width: 860px) {
+  .head { left: 18px; top: max(16px, env(safe-area-inset-top)); }
+  .head h1 { font-size: 1rem; }
+  .head .sub { font-size: 0.64rem; }
+  .facts {
+    left: 14px;
+    right: 14px;
+    bottom: calc(88px + env(safe-area-inset-bottom));
+    width: auto;
+    padding: 11px 14px;
+  }
+  .facts dl > div { padding: 4px 0; }
+  .views {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: flex-start;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .views::-webkit-scrollbar { display: none; }
+  .views button { flex: 0 0 auto; padding: 8px 9px; font-size: 0.7rem; }
+  .navbar {
+    gap: 6px;
+    left: 12px;
+    right: 12px;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    transform: none;
+    max-width: none;
+  }
+  .motion { width: 34px; height: 34px; font-size: 0.64rem; }
+  .scalebar { display: none; }
+  .hint { display: none; }
+}
