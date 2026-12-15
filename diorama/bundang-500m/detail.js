@@ -704,8 +704,8 @@ window.DIORAMA_DETAIL = (function () {
         }
         // 입구 캐노피(어닝) — 간판 띠 아래로 내밀고, 내밀기와 색이 건물마다 다르다
         var yAwn = ySign - 0.3;
-        var ga = ringGeo(growPoly(base, (lowShop ? 1.5 : 1.2) + (pi % 3) * 0.25),
-          scaledPoly(base, 0.99), 0.17);
+        var ga = ringGeo(growPoly(base, (lowShop ? 0.95 : 0.8) + (pi % 3) * 0.15),
+          scaledPoly(base, 0.99), 0.14);
         trim.push(ga, bandMatrix(y0 + yAwn), st.awn);
         ga.dispose();
         // 세로 기동 — 점포 칸 리듬(3.6~5.2 m)
