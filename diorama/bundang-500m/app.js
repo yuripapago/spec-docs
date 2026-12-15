@@ -397,7 +397,7 @@
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
   });
   var walkMat = new T.MeshStandardMaterial({
-    map: MAT.tex.paver, color: 0xd8d3c2, roughness: 0.95, metalness: 0.0,
+    map: MAT.tex.paver, color: 0xc7c1b0, roughness: 0.95, metalness: 0.0,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
   });
   var riverWalkMat = new T.MeshStandardMaterial({
@@ -409,7 +409,7 @@
     var wide = (p.w || 3) >= 3.3;
     var riverside = distToWater(p.p[0][0], p.p[0][1]) < 55;
     var mat = isBike ? bikeMat : (wide && riverside ? riverWalkMat : (wide ? walkMat : MAT.paver));
-    scene.add(flatPolygon(p.p, mat, { lift: 0.055 }));
+    scene.add(flatPolygon(p.p, mat, { lift: 0.115 }));
   });
 
   /* ── 횡단보도(실측 footway=crossing 7곳) + 정지선 ──── */
@@ -471,7 +471,7 @@
         if (firstIdx < 0) firstIdx = k;
         if (k - last >= 0.9 / 0.35) {
           var s = samples[k];
-          bar(s[0], s[1], s[2], s[3], cw, 0.45);
+          bar(s[0], s[1], s[2], s[3], cw, 0.5);
           last = k;
         }
         lastIdx = k;
@@ -501,14 +501,18 @@
         if (hw < 4) return;
         // 횡단 방향이 도로와 나란하면(모서리를 따라 지나는 횡단) 정지선을 그리지 않는다
         if (Math.abs(dirX * roadDx + dirZ * roadDz) > 0.45) return;
-        var sign = n === 0 ? 1 : -1;             // 횡단 시작·끝 각각 바깥쪽
-        var cx = s[0] + dirX * 1.2 * sign, cz = s[1] + dirZ * 1.2 * sign;
-        var lx = cx + nx * (cw / 2 + 0.1), lz = cz + nz * (cw / 2 + 0.1);
-        var mx = cx + nx * (hw - 0.6), mz = cz + nz * (hw - 0.6);
-        var y = heightAt(cx, cz) + 0.1;
-        var tx = dirX * 0.3, tz = dirZ * 0.3;
-        verts.push(lx - tx, y, lz - tz, mx + tx, y, mz + tz, mx - tx, y, mz - tz);
-        verts.push(lx - tx, y, lz - tz, lx + tx, y, lz + tz, mx + tx, y, mz + tz);
+        /* 정지선 — 횡단 양옆으로 1.2 m, 차로폭을 가로지르는 0.6 m 띠.
+           횡단 방향(dir)이 도로를 가로지르므로 띠의 긴 축이 dir, 두께가 도로 진행 방향(n)이다. */
+        var sgn = n === 0 ? 1 : -1;              // 횡단 양 끝에서 도로 중심 쪽으로
+        var y = heightAt(s[0], s[1]) + 0.105;
+        [-1, 1].forEach(function (side) {
+          var cx = s[0] + nx * (cw / 2 + 1.2) * side;
+          var cz = s[1] + nz * (cw / 2 + 1.2) * side;
+          var ex = cx + dirX * hw * sgn, ez = cz + dirZ * hw * sgn;
+          var tx = nx * 0.3, tz = nz * 0.3;
+          verts.push(cx - tx, y, cz - tz, ex + tx, y, ez + tz, ex - tx, y, ez - tz);
+          verts.push(cx - tx, y, cz - tz, cx + tx, y, cz + tz, ex + tx, y, ez + tz);
+        });
       });
       void acc;
     });
@@ -518,7 +522,7 @@
       g.setAttribute('position', new T.Float32BufferAttribute(verts, 3));
       g.computeVertexNormals();
       var m = new T.Mesh(g, new T.MeshStandardMaterial({
-        color: 0xe7e3d6, roughness: 0.88, metalness: 0.0, side: T.DoubleSide,
+        color: 0xefebe0, roughness: 0.86, metalness: 0.0, side: T.DoubleSide,
         polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3
       }));
       m.receiveShadow = true;
@@ -923,21 +927,25 @@
     }
   })();
 
-  /* ── 네이버 1784 — 직육면체 매스 3개 + 아트리움 2개 ──── */
+  /* ── 네이버 1784 — 트리플 스킨 유리 매스 3개 + 깊은 아트리움 2개 ────
+     실물(삼우종합건축) 대조: 저반사 유리 커튼월 + 은빛 수직핀 + 알루미늄 층 슬래브,
+     매스 사이 아트리움은 3.4 m 들어간 진한 청록 유리 슬롯(내부 층 슬래브·기둥이 비친다),
+     저층부(포디움·1~5F)는 타공 메탈 폴딩 패널(Kinetic Facade)로 상부와 질감을 나눈다. */
   (function naver1784() {
     if (!n1784) return;
     var bb = bboxOf(cleanRing(n1784.p));
     var x0 = bb[0], x1 = bb[1], z0 = bb[2], z1 = bb[3];
     var baseH = 8.6;                                // 저층부(파일로티) 높이
-    var floorM = MAT.metal(0xc9c8c1, 0.7);
+    var floorM = MAT.metal(0xb6babc, 0.58);         // 층 슬래브·파라펫(알루미늄)
+    var zA = z0 + 3.2, zB = z1 - 3.2;
+    var ATM_INSET = 3.4;                            // 아트리움 리세스 깊이(m)
 
-    // 어두운 유리 베이스(2 m 들여 앉힌 파일로티)
-    meshBox(x1 - x0 - 3.6, baseH, z1 - z0 - 3.6, (x0 + x1) / 2, GROUND + baseH / 2,
+    // 파일로티 — 유리 베이스(2 m 들여 앉힌) + 기준층 슬래브(0.3 m 내민 소핏)
+    meshBox(x1 - x0 - 4.0, baseH, z1 - z0 - 4.0, (x0 + x1) / 2, GROUND + baseH / 2,
       (z0 + z1) / 2, MAT.darkGlass);
-    // 기준층 슬래브(전체 발자국)
-    meshBox(x1 - x0, 0.8, z1 - z0, (x0 + x1) / 2, GROUND + baseH + 0.4, (z0 + z1) / 2, floorM);
+    meshBox(x1 - x0 + 0.6, 0.9, z1 - z0 + 0.6, (x0 + x1) / 2, GROUND + baseH + 0.45,
+      (z0 + z1) / 2, floorM);
 
-    var zA = z0 + 3.5, zB = z1 - 3.5;
     var masses = [
       { x0: x0 + 1.0, x1: x0 + 25.0, top: 22, name: 'podium' },
       { x0: x0 + 33.0, x1: x0 + 64.0, top: 121, name: 'sub' },
@@ -948,37 +956,84 @@
       { x0: x0 + 64.0, x1: x0 + 72.0, top: 121 }
     ];
 
-    // 아트리움 — 자연광으로 채운 유리 연결부(층 슬래브가 비치는 커튼월)
+    // 아트리움 — 3.4 m 들어간 유리 슬롯. 안쪽에 층 슬래브·수직 기둥이 들어가
+    // 멀리서도 "매스 세 개가 유리 아트리움 두 개로 이어진" 분절이 읽힌다.
     atria.forEach(function (a) {
       var hh = a.top - baseH;
-      var g = boxGeo(a.x1 - a.x0, hh, zB - zA - 2.0);
-      var m = new T.Mesh(g, MAT.atrium);
-      m.position.set((a.x0 + a.x1) / 2, GROUND + baseH + hh / 2, (zA + zB) / 2);
+      var wA = a.x1 - a.x0;
+      var za = zA + ATM_INSET, zb = zB - ATM_INSET;
+      var zc = (za + zb) / 2, xc = (a.x0 + a.x1) / 2;
+
+      // 내부 구조(유리 너머로 보이는 층 슬래브 + 세로 기둥)
+      var inner = new Builder();
+      var plate = new T.BoxGeometry(wA - 1.6, 0.42, zb - za - 1.2);
+      for (var fy = 0; fy < hh - 2.2; fy += 6.4) {
+        var mp = new T.Matrix4();
+        mp.setPosition(xc, GROUND + baseH + fy + 0.21, zc);
+        inner.push(plate, mp, fy < 12 ? 0x8f9a9c : 0xa6afb1);
+      }
+      plate.dispose();
+      var col = new T.BoxGeometry(0.6, hh, 0.6);
+      [-0.3, 0.3].forEach(function (fx) {
+        var mc = new T.Matrix4();
+        mc.setPosition(xc + fx * wA, GROUND + baseH + hh / 2, zc + (zb - za) * 0.18);
+        inner.push(col, mc, 0x63706f);
+      });
+      col.dispose();
+      var innerMesh = inner.mesh(new T.MeshStandardMaterial({
+        vertexColors: true, roughness: 0.72, metalness: 0.18
+      }));
+      innerMesh.castShadow = false;
+      innerMesh.receiveShadow = true;
+      scene.add(innerMesh);
+
+      // 아트리움 유리 — 진한 청록, 살짝 비치는 톤
+      var g = boxGeo(wA, hh, zb - za);
+      var m = new T.Mesh(g, MAT.atriumDark);
+      m.position.set(xc, GROUND + baseH + hh / 2, zc);
       m.castShadow = true;
       m.receiveShadow = true;
       scene.add(m);
-      // 아트리움 양쪽 세로 프레임 + 바닥 슬래브 리듬
-      [a.x0, a.x1].forEach(function (fx) {
-        meshBox(0.9, hh, zB - zA, fx, GROUND + baseH + hh / 2, (zA + zB) / 2, floorM);
+
+      // 슬롯 앞·뒤 세로 프레임(유리면을 나누는 기둥)과 매스 경계 기둥
+      [za, zb].forEach(function (fz) {
+        [-1, 0, 1].forEach(function (fx) {
+          meshBox(0.5, hh, 0.5, xc + fx * (wA / 2 - 0.5), GROUND + baseH + hh / 2, fz,
+            MAT.metal(0xa9aeb0, 0.55));
+        });
       });
-      for (var fy = baseH + 6.4; fy < a.top - 3; fy += 6.4) {
-        meshBox(a.x1 - a.x0, 0.35, 0.5, (a.x0 + a.x1) / 2, GROUND + fy, zA + 0.4, MAT.metal(0xb4b7b6, 0.6));
-        meshBox(a.x1 - a.x0, 0.35, 0.5, (a.x0 + a.x1) / 2, GROUND + fy, zB - 0.4, MAT.metal(0xb4b7b6, 0.6));
-      }
-      // 유리 지붕 띠
-      meshBox(a.x1 - a.x0 + 1.2, 0.5, zB - zA + 1.2, (a.x0 + a.x1) / 2, GROUND + a.top + 0.25,
-        (zA + zB) / 2, MAT.metal(0xb9bcbb, 0.5));
+      [a.x0, a.x1].forEach(function (fx) {
+        meshBox(0.85, hh, zb - za + ATM_INSET * 2, fx, GROUND + baseH + hh / 2, zc,
+          MAT.metal(0xb2b6b8, 0.6));
+      });
+      // 유리 지붕 띠(슬롯 위 덮개)
+      meshBox(wA + 1.0, 0.55, zb - za + 1.0, xc, GROUND + a.top + 0.28, zc,
+        MAT.metal(0xb2b6b8, 0.5));
     });
 
-    // 매스 3개 — 실버 트리플 스킨 (슬래브에서 0.4 m 들여 앉혀 분절선을 만든다)
+    // 매스 3개 — 트리플 스킨 유리 커튼월
     masses.forEach(function (m) {
       var w = m.x1 - m.x0, hh = m.top - baseH;
       var g = boxGeo(w, hh, zB - zA - 0.8);
-      var mm = new T.Mesh(g, MAT.silver);
+      var mm = new T.Mesh(g, MAT.glass1784);
       mm.position.set((m.x0 + m.x1) / 2, GROUND + baseH + hh / 2, (zA + zB) / 2);
       mm.castShadow = true;
       mm.receiveShadow = true;
       scene.add(mm);
+
+      // 저층부 키네틱 파사드(타공 메탈 폴딩 패널) — 1~5층 외피, 상부 유리와 질감 대비
+      var kTop = Math.min(21.5, m.top - 1.6);
+      if (kTop > baseH + 2) {
+        var kg = boxGeo(w + 0.7, kTop - baseH, zB - zA + 0.3);
+        var km = new T.Mesh(kg, MAT.kinetic);
+        km.position.set((m.x0 + m.x1) / 2, GROUND + baseH + (kTop - baseH) / 2, (zA + zB) / 2);
+        km.castShadow = true;
+        km.receiveShadow = true;
+        scene.add(km);
+        // 키네틱 띠 상단 마감선(알루미늄 코핑)
+        meshBox(w + 0.9, 0.35, zB - zA + 0.5, (m.x0 + m.x1) / 2, GROUND + kTop + 0.16,
+          (zA + zB) / 2, floorM);
+      }
 
       // 옥상 슬래브 + 파라펫
       var topY = GROUND + m.top;
@@ -1032,10 +1087,6 @@
         meshBox(5, 2.0, 4, m.x0 + 7, topY + 1.0, zB - 7, MAT.metal(0xb8bbb8, 0.7));
       }
     });
-
-    // 저층부 키네틱 파사드 띠(타공 메탈) — 바닥에서 6 m까지 은은한 띠
-    var kf = new T.MeshStandardMaterial({ color: 0x8d9292, roughness: 0.7, metalness: 0.4, envMapIntensity: 0.6 });
-    meshBox(x1 - x0 - 1.2, 0.5, z1 - z0 - 1.2, (x0 + x1) / 2, GROUND + 6.6, (z0 + z1) / 2, kf);
   })();
 
   /* ── 그 외 건물 — 크림/베이지 외벽 + 창·발코니 리듬 + 상가 포디움 ── */
@@ -1085,6 +1136,16 @@
     lines.position.y = GROUND;
     scene.add(lines);
   });
+
+  /* ── Step 3B: 접지 디테일(연석·포장·상가 1층·가로수·수변 식생) ── */
+  var detailStats = null;
+  if (window.DIORAMA_DETAIL) {
+    detailStats = window.DIORAMA_DETAIL.build({
+      T: T, scene: scene, D: D, MAT: MAT,
+      heightAt: heightAt, GROUND: GROUND, FLOOD: FLOOD, HALF: HALF,
+      seed: 20261215
+    });
+  }
 
   /* ── 라벨 ─────────────────────────────────────────── */
   function labelSprite(title, sub, scale) {
@@ -1220,6 +1281,13 @@
       ft.textContent = '차량 ' + t.vehicles + ' · 보행자 ' + t.peds +
         ' (자전거 ' + t.cyclists + ')';
     }
+    var fs = document.getElementById('f-street');
+    if (fs && detailStats) {
+      var d = detailStats;
+      fs.textContent = '연석 ' + d.curbs + ' · 가로등 ' + d.lamps +
+        ' · 가로수 ' + (d.streetTrees + d.gardenTrees + d.willows) +
+        ' · 관목 ' + d.shrubs + ' · 갈대 ' + d.reeds;
+    }
   })();
 
   var facts = document.getElementById('facts');
@@ -1324,6 +1392,6 @@
   // 바깥에서 확인할 수 있게 상태 노출
   window.__diorama = {
     camera: camera, controls: controls, scene: scene, renderer: renderer,
-    setView: setView, traffic: traffic
+    setView: setView, traffic: traffic, detail: detailStats
   };
 })();

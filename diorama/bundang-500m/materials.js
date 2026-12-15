@@ -337,6 +337,163 @@ window.DIORAMA_MAT = (function () {
     return c;
   }
 
+  /* ── 연석(경계석) — 1 m 화강석 한 장 ─────────────────── */
+  function curbCanvas() {
+    var S = 128, c = cv(S, S), g = c.getContext('2d'), r = rngFactory(107);
+    g.fillStyle = '#cec8bb';
+    g.fillRect(0, 0, S, S);
+    for (var i = 0; i < 520; i++) {
+      var v = Math.round(178 + r() * 46);
+      g.fillStyle = 'rgba(' + v + ',' + (v - 3) + ',' + (v - 11) + ',' + (0.2 + r() * 0.3) + ')';
+      g.fillRect(r() * S, r() * S, 1 + r() * 2, 1 + r());
+    }
+    // 위에서 본 모서리 — 안쪽을 살짝 밝게, 바깥 줄눈은 어둡게
+    var grd = g.createLinearGradient(0, 0, 0, S);
+    grd.addColorStop(0, 'rgba(255,255,255,0.16)');
+    grd.addColorStop(0.45, 'rgba(255,255,255,0.02)');
+    grd.addColorStop(1, 'rgba(90,84,74,0.16)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, S, S);
+    g.strokeStyle = 'rgba(120,113,101,0.85)';
+    g.lineWidth = 3;
+    g.beginPath(); g.moveTo(0, 1.5); g.lineTo(S, 1.5); g.stroke();   // 1 m 마다 줄눈
+    g.strokeStyle = 'rgba(120,113,101,0.45)';
+    g.lineWidth = 2;
+    g.beginPath(); g.moveTo(1, 0); g.lineTo(1, S); g.stroke();
+    return c;
+  }
+
+  /* ── 공개공지 보행 타일 — 1.6 m 한 장, 큰 타일 4장 ────── */
+  function plazaCanvas() {
+    var S = 256, c = cv(S, S), g = c.getContext('2d'), r = rngFactory(109);
+    var tones = ['#c6c1b4', '#c2bdb0', '#c9c4b7', '#bfbaad'];
+    g.fillStyle = '#b9b4a7';
+    g.fillRect(0, 0, S, S);
+    for (var ty = 0; ty < 2; ty++) {
+      for (var tx = 0; tx < 2; tx++) {
+        g.fillStyle = tones[(ty * 2 + tx) % 4];
+        g.fillRect(tx * S / 2 + 2, ty * S / 2 + 2, S / 2 - 4, S / 2 - 4);
+      }
+    }
+    // 타일 안 미세 결 + 광장 포장의 잔 자국
+    for (var i = 0; i < 900; i++) {
+      var v = Math.round(170 + r() * 50);
+      g.fillStyle = 'rgba(' + v + ',' + (v - 4) + ',' + (v - 13) + ',' + (0.1 + r() * 0.18) + ')';
+      g.fillRect(r() * S, r() * S, 1 + r() * 2, 1 + r() * 2);
+    }
+    g.strokeStyle = 'rgba(128,121,108,0.55)';
+    g.lineWidth = 2.2;
+    g.beginPath(); g.moveTo(0, S / 2); g.lineTo(S, S / 2); g.stroke();
+    g.beginPath(); g.moveTo(S / 2, 0); g.lineTo(S / 2, S); g.stroke();
+    return c;
+  }
+
+  /* ── 단지 포장 — 2.4 m 한 장, 0.6 × 0.3 m 블록 엇갈림 ──── */
+  function blockPaveCanvas() {
+    var S = 256, c = cv(S, S), g = c.getContext('2d'), r = rngFactory(113);
+    var bw = S / 4, bh = S / 8;                 // 0.6 m × 0.3 m
+    g.fillStyle = '#a9a49a';
+    g.fillRect(0, 0, S, S);
+    var tones = ['#b4afa4', '#aaa59a', '#b8b3a7', '#a5a096', '#b0aba0'];
+    for (var row = 0; row < 8; row++) {
+      var off = (row % 2) * bw / 2;
+      for (var col = -1; col < 5; col++) {
+        g.fillStyle = tones[Math.floor(r() * tones.length)];
+        g.fillRect(col * bw + off + 1, row * bh + 1, bw - 2, bh - 2);
+      }
+    }
+    for (var i = 0; i < 1200; i++) {
+      var v = Math.round(150 + r() * 60);
+      g.fillStyle = 'rgba(' + v + ',' + (v - 5) + ',' + (v - 14) + ',' + (0.08 + r() * 0.14) + ')';
+      g.fillRect(r() * S, r() * S, 1 + r() * 2, 1 + r() * 2);
+    }
+    return c;
+  }
+
+  /* ── 네이버 1784 — 트리플 스킨 유리 커튼월 (저반사 유리 + 은빛 수직핀 + 층 슬래브) ── */
+  function glass1784Canvas() {
+    var W = 240, H = 320, c = cv(W, H), g = c.getContext('2d'), r = rngFactory(71);
+    // 한 장 = 2.4 m(베이 3칸) × 3.2 m(1층)
+    var grd = g.createLinearGradient(0, 0, W * 0.72, H);
+    grd.addColorStop(0.00, '#5b6873');
+    grd.addColorStop(0.30, '#4a5762');
+    grd.addColorStop(0.64, '#566370');
+    grd.addColorStop(1.00, '#44505a');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, W, H);
+    // 유리 너머 전동 루버(3 px 주기) — 은은한 세로 결
+    for (var x = 0; x < W; x += 3) {
+      g.fillStyle = 'rgba(20,28,34,' + (0.14 + r() * 0.14) + ')';
+      g.fillRect(x, 0, 1, H);
+    }
+    // 베이(0.8 m) 별 밝기와 반사 얼룩
+    for (var b = 0; b < 3; b++) {
+      var bx = b * W / 3;
+      g.fillStyle = 'rgba(190,206,216,' + (0.05 + r() * 0.09) + ')';
+      g.fillRect(bx, 0, W / 3, H);
+      g.save();
+      g.beginPath(); g.rect(bx, 0, W / 3, H); g.clip();
+      g.fillStyle = 'rgba(228,238,243,' + (0.04 + r() * 0.05) + ')';
+      g.beginPath();
+      g.moveTo(bx - 10, H); g.lineTo(bx + W / 7, 0);
+      g.lineTo(bx + W / 7 + 24, 0); g.lineTo(bx + 14, H);
+      g.closePath(); g.fill();
+      g.restore();
+    }
+    // 층 슬래브 — 알루미늄 밴드(위 0.45 m) + 그림자 선
+    g.fillStyle = '#9ea5a8';
+    g.fillRect(0, 0, W, H * 0.145);
+    g.fillStyle = 'rgba(255,255,255,0.32)';
+    g.fillRect(0, 0, W, 2);
+    g.fillStyle = 'rgba(34,40,44,0.45)';
+    g.fillRect(0, H * 0.145 - 3, W, 3);
+    // 은빛 수직 핀(트리플 스킨 외피) — 베이 경계
+    [0, W / 3, (2 * W) / 3].forEach(function (mx) {
+      g.fillStyle = '#c2c7c9';
+      g.fillRect(mx, 0, 2.4, H);
+      g.fillStyle = 'rgba(255,255,255,0.5)';
+      g.fillRect(mx, 0, 1, H);
+      g.fillStyle = 'rgba(46,54,60,0.42)';
+      g.fillRect(mx + 2.4, 0, 1, H);
+    });
+    return c;
+  }
+
+  /* ── 네이버 1784 저층부 — 타공 메탈 폴딩 패널(Kinetic Facade) ── */
+  function kineticCanvas() {
+    var S = 256, c = cv(S, S), g = c.getContext('2d'), r = rngFactory(127);
+    // 한 장 = 2.4 m × 2.4 m. 비스듬한 접힘(0.6 m) + 0.15 m 타공 격자 — 유리와 질감을 가른다
+    g.fillStyle = '#8b9194';
+    g.fillRect(0, 0, S, S);
+    var foldW = S / 4;
+    g.save();
+    g.translate(S / 2, S / 2);
+    g.rotate(-0.3);
+    g.translate(-S, -S / 2 - 40);
+    for (var i = 0; i < 12; i++) {
+      var fx = i * foldW;
+      var fg = g.createLinearGradient(fx, 0, fx + foldW, 0);
+      fg.addColorStop(0, 'rgba(255,255,255,0.22)');
+      fg.addColorStop(0.42, 'rgba(255,255,255,0.02)');
+      fg.addColorStop(0.58, 'rgba(24,32,38,0.18)');
+      fg.addColorStop(1, 'rgba(24,32,38,0.34)');
+      g.fillStyle = fg;
+      g.fillRect(fx, 0, foldW, S * 2);
+      g.fillStyle = 'rgba(244,248,250,0.4)';
+      g.fillRect(fx, 0, 2, S * 2);
+    }
+    g.restore();
+    // 타공 — 0.15 m 격자(짝수열 반칸 이동)
+    for (var yy = 8; yy < S; yy += 16) {
+      var shift = (Math.floor(yy / 16) % 2) * 8;
+      for (var xx = 8 + shift; xx < S; xx += 16) {
+        g.fillStyle = 'rgba(20,26,32,' + (0.5 + r() * 0.25) + ')';
+        g.beginPath(); g.arc(xx, yy, 2.8, 0, 6.283); g.fill();
+      }
+    }
+    return c;
+  }
+
   /* ── 라임스톤 포디움(그린팩토리 저층부) ─────────────── */
   function stoneCanvas() {
     var S = 256, c = cv(S, S), g = c.getContext('2d'), r = rngFactory(101);
@@ -492,8 +649,13 @@ window.DIORAMA_MAT = (function () {
     var roofAptTex = finish(roofCanvas('#a09c93', 59), 5, 5, { aniso: aniso });
     var gfGlassTex = finish(gfGlassCanvas(), 3.2, 3.2, { aniso: aniso });
     var silverTex = finish(silverCanvas(), 2.4, 3.2, { aniso: aniso });
+    var glass1784Tex = finish(glass1784Canvas(), 2.4, 3.2, { aniso: aniso });
+    var kineticTex = finish(kineticCanvas(), 2.4, 2.4, { aniso: aniso });
     var aptTex = finish(apartmentCanvas(), 12.8, 12.8, { aniso: aniso });
     var shopTex = finish(shopCanvas(), 12.8, 6.4, { aniso: aniso });
+    var curbTex = finish(curbCanvas(), 1.0, 1.0, { aniso: aniso });
+    var plazaTex = finish(plazaCanvas(), 1.6, 1.6, { aniso: aniso });
+    var blockPaveTex = finish(blockPaveCanvas(), 2.4, 2.4, { aniso: aniso });
     var stoneTex = finish(stoneCanvas(), 4, 4, { aniso: aniso });
     var atriumTex = finish(atriumCanvas(), 3.2, 3.2, { aniso: aniso });
     var waterNorm = finish(waterNormalCanvas(), 11, 11, { linear: true, aniso: aniso });
@@ -551,6 +713,22 @@ window.DIORAMA_MAT = (function () {
       map: silverTex, color: 0xffffff,
       roughness: 0.34, metalness: 0.5, envMapIntensity: 0.8
     }));
+    // 1784 — 저반사 청회색 유리 커튼월(은빛 핀·알루미늄 슬래브가 텍스처에 들어 있다)
+    M.glass1784 = new T.MeshStandardMaterial(lit({
+      map: glass1784Tex, color: 0xffffff,
+      roughness: 0.17, metalness: 0.52, envMapIntensity: 1.2
+    }));
+    // 1784 저층부 — 타공 메탈 폴딩 패널
+    M.kinetic = new T.MeshStandardMaterial(lit({
+      map: kineticTex, color: 0xd6dadc,
+      roughness: 0.42, metalness: 0.55, envMapIntensity: 0.9
+    }));
+    // 1784 아트리움 — 진한 청록 유리(안쪽 층 슬래브가 비친다)
+    M.atriumDark = new T.MeshStandardMaterial(lit({
+      map: atriumTex, color: 0x2f454c,
+      roughness: 0.11, metalness: 0.62, envMapIntensity: 1.25,
+      transparent: true, opacity: 0.82
+    }));
     M.atrium = new T.MeshStandardMaterial(lit({
       map: atriumTex, color: 0xa9b8b6,
       roughness: 0.1, metalness: 0.62, envMapIntensity: 1.1,
@@ -565,6 +743,17 @@ window.DIORAMA_MAT = (function () {
     });
     M.shop = new T.MeshStandardMaterial({
       map: shopTex, color: 0xffffff, roughness: 0.9, metalness: 0.0
+    });
+    M.curb = new T.MeshStandardMaterial({
+      map: curbTex, color: 0xf4efe4, roughness: 0.9, metalness: 0.0
+    });
+    M.plaza = new T.MeshStandardMaterial({
+      map: plazaTex, color: 0xdcd6c9, roughness: 0.93, metalness: 0.0,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
+    });
+    M.blockPave = new T.MeshStandardMaterial({
+      map: blockPaveTex, color: 0xc8c2b6, roughness: 0.95, metalness: 0.0,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
     });
     M.apt = function (tint) {
       return new T.MeshStandardMaterial({
@@ -599,6 +788,8 @@ window.DIORAMA_MAT = (function () {
     M.tex = {
       asphalt: asphaltTex, paver: paverTex, grass: grassTex, lawn: lawnTex,
       roof: roofTex, apt: aptTex, shop: shopTex, stone: stoneTex, silver: silverTex,
+      glass1784: glass1784Tex, kinetic: kineticTex,
+      curb: curbTex, plaza: plazaTex, blockPave: blockPaveTex,
       gfGlass: gfGlassTex, atrium: atriumTex, water: waterNorm, grain: grainTex
     };
     M.env = env;

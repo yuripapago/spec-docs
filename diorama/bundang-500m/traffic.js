@@ -269,6 +269,8 @@ window.DIORAMA_TRAFFIC = (function () {
 
     /* ── 경로 ───────────────────────────────────────── */
     var TWO_WAY = { '불정로': 1, '정자일로': 1, '불정로23번길': 1 };
+    /* 성남대로는 모델에서 두 carriageway 를 각각 한 방향으로 다룬다(차량 진행 유지) —
+       중앙선 대신 차선 점선·가장자리 실선으로 읽힌다. */
 
     var roadRoutes = [];
     lines.forEach(function (ln) {
@@ -283,45 +285,101 @@ window.DIORAMA_TRAFFIC = (function () {
       });
     });
 
-    /* ── 차선 표시 — 모형 톤을 해치지 않는 옅은 점선 ────── */
+    /* ── 노면 표시 — 중앙선(황색 복선)·차선 점선·가장자리 실선 ──────
+       한 장의 InstancedMesh(인스턴스 색)로 모두 그린다. 교차로 안쪽은 비운다. */
     (function laneMarks() {
       var lm = { x: 0, z: 0, tx: 1, tz: 0 };
       var marks = [];
-      function line(route, offset, dashLen, gapLen) {
+      var WHITE = 0xdedacf, YELLOW = 0xd2ae56;
+
+      function onOtherRoad(x, z, self, pad) {
+        for (var i = 0; i < roadRoutes.length; i++) {
+          var r = roadRoutes[i];
+          if (r === self) continue;
+          var half = (r.w || 6) / 2 - (pad === undefined ? 1.4 : pad);
+          if (half <= 0.5) continue;
+          var c = r.pts;
+          for (var j = 1; j < c.length; j++) {
+            var ax = c[j - 1][0], az = c[j - 1][1], bx = c[j][0], bz = c[j][1];
+            var vx = bx - ax, vz = bz - az, len2 = vx * vx + vz * vz || 1;
+            var t = clamp(((x - ax) * vx + (z - az) * vz) / len2, 0, 1);
+            var dx = x - (ax + vx * t), dz = z - (az + vz * t);
+            if (dx * dx + dz * dz <= half * half) return true;
+          }
+        }
+        return false;
+      }
+
+      function put(x, z, rot, len, w, color) {
+        marks.push({ x: x, z: z, rot: rot, len: len, w: w, color: color });
+      }
+
+      /* 차선 점선 — dash 간격으로 짧은 띠 */
+      function dashed(route, offset, w, color, dashLen, gapLen) {
         var step = dashLen + gapLen;
         for (var s = 0; s + dashLen < route.len; s += step) {
           sample(route, s + dashLen / 2, lm);
           var x = lm.x - lm.tz * offset;
           var z = lm.z + lm.tx * offset;
-          marks.push({ x: x, z: z, rot: Math.atan2(-lm.tz, lm.tx), len: dashLen });
+          if (onOtherRoad(x, z, route)) continue;
+          put(x, z, Math.atan2(-lm.tz, lm.tx), dashLen, w, color);
         }
       }
+
+      /* 실선 — 폴리라인 구간(직선)마다 한 장 */
+      function solid(route, offset, w, color) {
+        var line = offsetLine(route.pts, offset);
+        for (var i = 1; i < line.length; i++) {
+          var ax = line[i - 1][0], az = line[i - 1][1];
+          var bx = line[i][0], bz = line[i][1];
+          var L = Math.hypot(bx - ax, bz - az);
+          if (L < 0.5) continue;
+          var mx = (ax + bx) / 2, mz = (az + bz) / 2;
+          if (onOtherRoad(mx, mz, route, 2.2)) continue;
+          put(mx, mz, Math.atan2(-(bz - az), bx - ax), L, w, color);
+        }
+      }
+
       roadRoutes.forEach(function (r) {
         var twoWay = !!TWO_WAY[r.name];
         var lanes = clamp(Math.floor((r.w - 4) / 3.3 / (twoWay ? 2 : 1)), 1, 4);
-        line(r, 0, 3.6, 4.4);                                  // 중앙선
-        for (var k = 1; k < lanes; k++) {
-          line(r, 3.3 * k, 2.2, 7.8);                          // 같은 방향 차선
-          if (twoWay) line(r, -3.3 * k, 2.2, 7.8);             // 반대 방향 차선
+        // 중앙선 — 황색 복선(법규 표시). 모형 톤에 맞춰 채도를 낮춘 황색.
+        if (twoWay) {
+          solid(r, 0.16, 0.13, YELLOW);
+          solid(r, -0.16, 0.13, YELLOW);
         }
+        // 같은 방향 차선 점선
+        for (var k = 1; k < lanes; k++) {
+          dashed(r, 3.3 * k, 0.13, WHITE, 2.6, 6.4);
+          if (twoWay) dashed(r, -3.3 * k, 0.13, WHITE, 2.6, 6.4);
+        }
+        // 가장자리 실선 — 연석 바로 안쪽
+        var edge = r.w / 2 - 1.25;
+        solid(r, edge, 0.11, WHITE);
+        solid(r, -edge, 0.11, WHITE);
       });
+
       if (!marks.length) return;
-      var geo = new T.BoxGeometry(1, 0.05, 0.12);
-      var mat = new T.MeshStandardMaterial({ color: 0xdad6cb, roughness: 0.96, metalness: 0.0 });
+      var geo = new T.BoxGeometry(1, 0.05, 1);
+      var mat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.94, metalness: 0.0 });
       var mesh = new T.InstancedMesh(geo, mat, marks.length);
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;
-      var d = new T.Object3D();
+      var d = new T.Object3D(), col = new T.Color();
       for (var i = 0; i < marks.length; i++) {
         var m = marks[i];
         d.position.set(m.x, surfaceY(m.x, m.z) + 0.14, m.z);
         d.rotation.set(0, m.rot, 0);
-        d.scale.set(m.len, 1, 1);
+        d.scale.set(m.len, 1, m.w);
         d.updateMatrix();
         mesh.setMatrixAt(i, d.matrix);
+        col.setHex(m.color);
+        mesh.setColorAt(i, col);
       }
       mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       scene.add(mesh);
+      window.__laneMarks = marks.length;
     })();
 
     /* ── 차량 배치 ──────────────────────────────────── */
