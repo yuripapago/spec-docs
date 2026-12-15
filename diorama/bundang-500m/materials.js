@@ -165,38 +165,53 @@ window.DIORAMA_MAT = (function () {
     return c;
   }
 
-  /* ── 그린팩토리 유리 커튼월 ────────────────────────── */
-  function gfGlassCanvas() {
-    var S = 256, c = cv(S, S), g = c.getContext('2d'), r = rngFactory(67);
-    // 한 장 = 3.2 m × 3.2 m (1층 1베이)
-    var grd = g.createLinearGradient(0, 0, 0, S);
-    grd.addColorStop(0, '#cfdad4');
-    grd.addColorStop(0.45, '#c3d0c9');
-    grd.addColorStop(1, '#b3c1ba');
+  /* ── 그린팩토리 — 딥그린 반사유리 + 사각 패널 격자 ────────────────
+     실물 사진 대조: 짙은 에메랄드 유리면에 2 m 안팎의 사각 패널 격자가 또렷하고,
+     상층부는 하늘을 받아 연두로 뜬다. 예전의 0.46 m 촘촘한 수직 핀은 원거리에서
+     서브픽셀로 뭉개져 물결(모아레)을 만들었으므로 형상을 걷어내고,
+     패널 격자를 텍스처(512 px = 6.4 m)로 키워 밉맵이 부드럽게 평균되게 했다. */
+  function gfGlassCanvas(lighter) {
+    var W = 1024, H = 512, c = cv(W, H), g = c.getContext('2d'), r = rngFactory(67);
+    // 한 장 = 12.8 m × 6.4 m (패널 1.6 m — 8 × 4장). 타일이 작으면 패턴 반복이 눈에 띈다.
+    var grd = g.createLinearGradient(0, 0, 0, H);
+    if (lighter) {
+      grd.addColorStop(0.00, '#6a9a6e');
+      grd.addColorStop(0.46, '#4f8259');
+      grd.addColorStop(1.00, '#356047');
+    } else {
+      grd.addColorStop(0.00, '#3a6349');
+      grd.addColorStop(0.46, '#2a513c');
+      grd.addColorStop(1.00, '#1a3a2b');
+    }
     g.fillStyle = grd;
-    g.fillRect(0, 0, S, S);
-    // 불규칙 격자(삼우: 이미지를 잘게 부수는 불규칙 커튼월)
-    for (var y = 0; y < 8; y++) {
-      for (var x = 0; x < 8; x++) {
-        if (r() < 0.34) {
-          var a = 0.05 + r() * 0.1;
-          g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,' + a + ')' : 'rgba(96,118,110,' + a + ')';
-          g.fillRect(x * S / 8, y * S / 8, S / 8, S / 8);
-        }
+    g.fillRect(0, 0, W, H);
+    // 패널마다 미세한 톤 차 — 판마다 반사가 조금씩 다르다(같은 값이 반복되지 않게)
+    for (var py = 0; py < 4; py++) {
+      for (var px = 0; px < 8; px++) {
+        var v = r();
+        g.fillStyle = v < 0.26 ? (lighter ? 'rgba(186,224,176,0.08)' : 'rgba(126,170,132,0.07)')
+          : (v < 0.58 ? 'rgba(16,40,30,0.09)' : 'rgba(255,255,255,0.02)');
+        g.fillRect(px * W / 8, py * H / 4, W / 8, H / 4);
       }
     }
-    // 바닥 슬래브 띠
-    g.fillStyle = 'rgba(126,134,128,0.55)';
-    g.fillRect(0, S - 9, S, 9);
-    // 멀리언
-    g.strokeStyle = 'rgba(150,158,152,0.5)';
-    g.lineWidth = 2;
-    for (var i = 0; i < 4; i++) {
-      g.beginPath(); g.moveTo(i * S / 4, 0); g.lineTo(i * S / 4, S); g.stroke();
+    // 하늘 반사 — 사선으로 옅게
+    g.save();
+    g.globalAlpha = lighter ? 0.05 : 0.035;
+    g.fillStyle = '#eaf6e6';
+    g.beginPath(); g.moveTo(-40, H); g.lineTo(W * 0.5, 0); g.lineTo(W * 0.72, 0); g.lineTo(W * 0.16, H); g.closePath(); g.fill();
+    g.restore();
+    // 멀리언(1.6 m) — 밝은 알루미늄 날 + 그림자
+    for (var x = 0; x <= W; x += W / 8) {
+      g.fillStyle = 'rgba(218,232,214,0.42)';
+      g.fillRect(x - 1.5, 0, 3, H);
+      g.fillStyle = 'rgba(14,32,24,0.35)';
+      g.fillRect(x + 1.5, 0, 2, H);
     }
-    // 유리 반사 얼룩
-    g.fillStyle = 'rgba(255,255,255,0.07)';
-    g.beginPath(); g.moveTo(0, S); g.lineTo(S * 0.55, 0); g.lineTo(S * 0.85, 0); g.lineTo(S * 0.3, S); g.closePath(); g.fill();
+    // 층 슬래브 띠(0.4 m)
+    g.fillStyle = 'rgba(196,214,196,0.45)';
+    g.fillRect(0, H - 32, W, 32);
+    g.fillStyle = 'rgba(12,30,22,0.5)';
+    g.fillRect(0, H - 36, W, 4);
     return c;
   }
 
@@ -224,75 +239,6 @@ window.DIORAMA_MAT = (function () {
     g.fillStyle = 'rgba(120,124,126,0.45)';
     g.fillRect(0, 0, 3, S);
     g.fillRect(S - 3, 0, 3, S);
-    return c;
-  }
-
-  /* ── 아파트 외벽(창·발코니 리듬) ───────────────────── */
-  function apartmentCanvas() {
-    var S = 512, c = cv(S, S), g = c.getContext('2d'), r = rngFactory(83);
-    // 한 장 = 12.8 m × 12.8 m (4베이 × 4층)
-    g.fillStyle = '#dcd4c2';
-    g.fillRect(0, 0, S, S);
-    // 외벽 패널 결
-    for (var i = 1; i < 8; i++) {
-      g.fillStyle = 'rgba(180,173,159,0.20)';
-      g.fillRect(i * S / 8, 0, 1, S);
-    }
-    var cell = S / 4;
-    for (var cy = 0; cy < 4; cy++) {
-      for (var cx = 0; cx < 4; cx++) {
-        var x0 = cx * cell, y0 = cy * cell;
-        // 층 구분 띠(슬래브)
-        g.fillStyle = 'rgba(196,188,172,0.9)';
-        g.fillRect(x0, y0 + cell - 12, cell, 12);
-        var kind = r();
-        if (kind < 0.42) {
-          // 거실 창 — 넓은 유리
-          var w = cell * 0.58, h = cell * 0.46;
-          var wx = x0 + (cell - w) / 2, wy = y0 + cell * 0.16;
-          g.fillStyle = '#efeade';
-          g.fillRect(wx - 4, wy - 4, w + 8, h + 8);
-          var gg = g.createLinearGradient(wx, wy, wx, wy + h);
-          var tone = 92 + Math.round(r() * 20);
-          gg.addColorStop(0, 'rgb(' + (tone + 26) + ',' + (tone + 34) + ',' + (tone + 34) + ')');
-          gg.addColorStop(1, 'rgb(' + tone + ',' + (tone + 8) + ',' + (tone + 10) + ')');
-          g.fillStyle = gg;
-          g.fillRect(wx, wy, w, h);
-          g.fillStyle = 'rgba(255,255,255,0.16)';
-          g.beginPath(); g.moveTo(wx, wy + h); g.lineTo(wx + w * 0.55, wy); g.lineTo(wx + w * 0.78, wy); g.lineTo(wx + w * 0.2, wy + h); g.closePath(); g.fill();
-          g.fillStyle = 'rgba(110,104,92,0.5)';
-          g.fillRect(wx + w / 2 - 1, wy, 2, h);
-          // 창틀 아래 물받이
-          g.fillStyle = 'rgba(160,152,138,0.7)';
-          g.fillRect(wx - 6, wy + h + 4, w + 12, 4);
-        } else if (kind < 0.78) {
-          // 발코니 — 난간 리듬
-          var bw = cell * 0.64, bh = cell * 0.30;
-          var bx = x0 + (cell - bw) / 2, by = y0 + cell * 0.30;
-          g.fillStyle = '#8f8a80';
-          g.fillRect(bx, by, bw, bh);
-          g.fillStyle = 'rgba(90,96,96,0.85)';
-          g.fillRect(bx + 3, by + 3, bw - 6, bh - 6);
-          g.fillStyle = '#ddd7c9';
-          for (var b = 0; b < 6; b++) {
-            g.fillRect(bx, by + b * (bh / 6), bw, 2.4);
-          }
-          g.fillStyle = 'rgba(120,114,102,0.55)';
-          g.fillRect(bx - 4, by + bh, bw + 8, 4);
-        } else {
-          // 작은 창(욕실·주방)
-          var sw = cell * 0.26, sh = cell * 0.22;
-          var sx = x0 + cell * 0.18, sy = y0 + cell * 0.2;
-          g.fillStyle = '#efeade';
-          g.fillRect(sx - 3, sy - 3, sw + 6, sh + 6);
-          g.fillStyle = 'rgb(132,142,142)';
-          g.fillRect(sx, sy, sw, sh);
-          g.fillStyle = 'rgba(255,255,255,0.12)';
-          g.fillRect(sx + 3, sy + 3, sw * 0.4, sh - 6);
-        }
-      }
-    }
-    speckle(g, S, S, 2600, 14, r, 0.05);
     return c;
   }
 
@@ -410,44 +356,271 @@ window.DIORAMA_MAT = (function () {
     return c;
   }
 
-  /* ── 네이버 1784 — 트리플 스킨 유리 커튼월 (저반사 유리 + 은빛 수직핀 + 층 슬래브) ── */
+  /* ── 주거 외벽 — 화이트·쿨 라이트그레이 석재 + 차콜 창 그리드 ───────
+     실물 사진 대조: 누런 베이지 바탕에 까만 점이 박힌 톤이 아니라
+     밝은 흰색~쿨그레이 벽체에 진한 차콜/네이비 유리창이 격자로 반복된다.
+     한 장 = 12.8 m × 12.8 m (4베이 × 4층), variant 2 는 세로 전면창이 섞인 타입. */
+  function apartmentCanvas(seed, variant) {
+    var S = 512, c = cv(S, S), g = c.getContext('2d'), r = rngFactory(seed || 83);
+    g.fillStyle = variant === 2 ? '#e4e7e8' : '#eef0f1';
+    g.fillRect(0, 0, S, S);
+    // 석재 패널 결 — 아주 옅게
+    g.strokeStyle = 'rgba(170,178,182,0.15)';
+    g.lineWidth = 2;
+    for (var i = 1; i < 8; i++) {
+      g.beginPath(); g.moveTo(i * S / 8, 0); g.lineTo(i * S / 8, S); g.stroke();
+    }
+    var cell = S / 4;
+    for (var cy = 0; cy < 4; cy++) {
+      for (var cx = 0; cx < 4; cx++) {
+        var x0 = cx * cell, y0 = cy * cell;
+        // 층 슬래브 — 흰 띠 + 아래 그림자
+        g.fillStyle = '#f7f8f8';
+        g.fillRect(x0, y0 + cell - 13, cell, 9);
+        g.fillStyle = 'rgba(150,160,166,0.30)';
+        g.fillRect(x0, y0 + cell - 4, cell, 4);
+        var kind = r();
+        if (kind < 0.40) {
+          // 거실 — 폭 넓은 차콜 창
+          var w = cell * (variant === 2 ? 0.70 : 0.62), h = cell * 0.50;
+          var wx = x0 + (cell - w) / 2, wy = y0 + cell * 0.14;
+          g.fillStyle = '#f7f8f8';
+          g.fillRect(wx - 5, wy - 5, w + 10, h + 10);
+          var gg = g.createLinearGradient(0, wy, 0, wy + h);
+          gg.addColorStop(0, '#41525f');
+          gg.addColorStop(1, '#27333d');
+          g.fillStyle = gg;
+          g.fillRect(wx, wy, w, h);
+          g.fillStyle = 'rgba(176,196,208,0.14)';
+          g.beginPath(); g.moveTo(wx, wy + h); g.lineTo(wx + w * 0.5, wy); g.lineTo(wx + w * 0.7, wy); g.lineTo(wx + w * 0.16, wy + h); g.closePath(); g.fill();
+          g.fillStyle = 'rgba(232,238,240,0.55)';
+          g.fillRect(wx + w / 2 - 1.5, wy, 3, h);
+          g.fillStyle = 'rgba(196,204,208,0.7)';
+          g.fillRect(wx - 6, wy + h + 5, w + 12, 5);
+        } else if (kind < 0.74) {
+          // 발코니 — 유리 난간 + 차콜 배경
+          var bw = cell * 0.66, bh = cell * 0.34;
+          var bx = x0 + (cell - bw) / 2, by = y0 + cell * 0.26;
+          g.fillStyle = '#2c3943';
+          g.fillRect(bx, by, bw, bh);
+          g.fillStyle = 'rgba(198,214,222,0.55)';
+          g.fillRect(bx, by + bh * 0.28, bw, bh * 0.62);
+          g.fillStyle = 'rgba(238,243,245,0.75)';
+          for (var b2 = 0; b2 < 3; b2++) g.fillRect(bx, by + bh * (0.3 + b2 * 0.2), bw, 2.5);
+          g.fillStyle = '#eef1f2';
+          g.fillRect(bx - 5, by + bh, bw + 10, 5);
+        } else if (variant === 2 && kind < 0.88) {
+          // 세로 전면창 띠 — 위아래로 이어지는 타입
+          var w2 = cell * 0.44, wx2 = x0 + (cell - w2) / 2;
+          g.fillStyle = '#f7f8f8';
+          g.fillRect(wx2 - 5, y0 + 6, w2 + 10, cell - 26);
+          var g2 = g.createLinearGradient(0, y0 + 8, 0, y0 + cell - 22);
+          g2.addColorStop(0, '#5d7282');
+          g2.addColorStop(1, '#26333e');
+          g.fillStyle = g2;
+          g.fillRect(wx2, y0 + 8, w2, cell - 30);
+          g.fillStyle = 'rgba(190,206,214,0.16)';
+          g.fillRect(wx2, y0 + 8, w2 * 0.35, cell - 30);
+        } else {
+          // 작은 창(욕실·주방)
+          var sw = cell * 0.26, sh = cell * 0.24;
+          var sx = x0 + cell * 0.2, sy = y0 + cell * 0.2;
+          g.fillStyle = '#f7f8f8';
+          g.fillRect(sx - 4, sy - 4, sw + 8, sh + 8);
+          g.fillStyle = '#33414c';
+          g.fillRect(sx, sy, sw, sh);
+          g.fillStyle = 'rgba(186,204,214,0.18)';
+          g.fillRect(sx + 2, sy + 2, sw * 0.4, sh - 4);
+        }
+      }
+    }
+    return c;
+  }
+
+  /* ── 늘푸른초·중학교 — 적갈색 벽돌 + 베이지 수평 창 띠 ─────────────
+     한 장 = 12.8 m × 6.4 m (2개 층). 사진의 학교 건물(적벽돌 + 베이지 창틀)을 따른다. */
+  function schoolCanvas() {
+    var W = 512, H = 256, c = cv(W, H), g = c.getContext('2d'), r = rngFactory(131);
+    g.fillStyle = '#9c5b46';
+    g.fillRect(0, 0, W, H);
+    var bh = 10;
+    for (var row = 0; row < H / bh; row++) {
+      var off = (row % 2) * 12;
+      for (var col = -1; col < 17; col++) {
+        var v = r();
+        g.fillStyle = v < 0.4 ? 'rgba(170,106,84,0.55)'
+          : (v < 0.75 ? 'rgba(134,74,56,0.45)' : 'rgba(188,126,100,0.4)');
+        g.fillRect(col * 24 + off + 1, row * bh + 1, 22, bh - 2);
+      }
+    }
+    g.fillStyle = 'rgba(206,196,178,0.20)';
+    for (var ry = 0; ry < H; ry += bh) g.fillRect(0, ry, W, 1);
+    // 수평 창 띠 2줄 — 베이지 테두리 + 짙은 유리
+    [H * 0.20, H * 0.66].forEach(function (wy) {
+      var wh = H * 0.22;
+      g.fillStyle = '#ded3bb';
+      g.fillRect(0, wy, W, wh);
+      g.fillStyle = '#37474b';
+      g.fillRect(0, wy + 7, W, wh - 14);
+      g.fillStyle = 'rgba(198,214,214,0.16)';
+      g.fillRect(0, wy + 7, W, (wh - 14) * 0.35);
+      for (var mx = 0; mx < W; mx += 64) {
+        g.fillStyle = '#ded3bb';
+        g.fillRect(mx, wy + 7, 5, wh - 14);
+      }
+    });
+    return c;
+  }
+
+  /* ── 상가·근린생활 외벽 4종 — 적벽돌 / 밝은 석재 / 모던 차콜 / 우드+화이트 ──
+     한 장 = 12.8 m × 12.8 m. 같은 베이지 상자로 보이지 않도록 창 비율과 결을 가른다. */
+  function shopFacadeCanvas(kind, seed) {
+    var S = 512, c = cv(S, S), g = c.getContext('2d'), r = rngFactory(seed || 137);
+    var F = {
+      brick: { base: '#b0705a', joint: 'rgba(126,74,58,0.55)', frame: '#f0e9dc', glass: '#2f3d46' },
+      stone: { base: '#d7d4cb', joint: 'rgba(158,156,148,0.5)', frame: '#f6f4ee', glass: '#33424c' },
+      charcoal: { base: '#4c5154', joint: 'rgba(28,32,34,0.5)', frame: '#8b9296', glass: '#61707a' },
+      wood: { base: '#b28a62', joint: 'rgba(120,88,60,0.45)', frame: '#f4f1ea', glass: '#2e3c46' }
+    }[kind] || { base: '#d7d4cb', joint: 'rgba(158,156,148,0.5)', frame: '#f6f4ee', glass: '#33424c' };
+    g.fillStyle = F.base;
+    g.fillRect(0, 0, S, S);
+    if (kind === 'brick') {
+      for (var row = 0; row < 40; row++) {
+        var off = (row % 2) * 16;
+        for (var col = -1; col < 17; col++) {
+          var v = r();
+          g.fillStyle = v < 0.4 ? 'rgba(198,130,106,0.5)'
+            : (v < 0.75 ? 'rgba(142,84,66,0.42)' : 'rgba(152,98,76,0.36)');
+          g.fillRect(col * 32 + off + 1, row * 12.8 + 1, 30, 11);
+        }
+      }
+    } else if (kind === 'wood') {
+      for (var wx = 0; wx < S; wx += 14) {
+        g.fillStyle = 'rgba(214,178,138,' + (0.08 + r() * 0.16) + ')';
+        g.fillRect(wx, 0, 11, S);
+        g.fillStyle = 'rgba(92,64,42,0.30)';
+        g.fillRect(wx + 11, 0, 3, S);
+      }
+    } else {
+      g.strokeStyle = F.joint;
+      g.lineWidth = 3;
+      for (var py = 0; py < S; py += 64) { g.beginPath(); g.moveTo(0, py); g.lineTo(S, py); g.stroke(); }
+      for (var px2 = 0; px2 < S; px2 += 128) { g.beginPath(); g.moveTo(px2, 0); g.lineTo(px2, S); g.stroke(); }
+    }
+    var type = kind === 'brick' ? 0 : (kind === 'charcoal' ? 2 : 1);
+    var cellH = S / 4;
+    for (var fy = 0; fy < 4; fy++) {
+      if (type === 0) {
+        // 적벽돌 — 3연창과 흰 창틀
+        for (var bx = 0; bx < 3; bx++) {
+          var w0 = 92, xw = 26 + bx * 168, yw = fy * cellH + cellH * 0.24, h0 = cellH * 0.44;
+          g.fillStyle = F.frame; g.fillRect(xw - 7, yw - 7, w0 + 14, h0 + 14);
+          g.fillStyle = F.glass; g.fillRect(xw, yw, w0, h0);
+          g.fillStyle = 'rgba(190,208,216,0.16)'; g.fillRect(xw, yw, w0, h0 * 0.32);
+          g.fillStyle = 'rgba(226,232,234,0.7)'; g.fillRect(xw + w0 / 2 - 2, yw, 4, h0);
+          g.fillStyle = 'rgba(96,72,60,0.5)'; g.fillRect(xw - 10, yw + h0 + 7, w0 + 20, 5);
+        }
+      } else if (type === 1) {
+        // 석재·우드 — 세로로 긴 창
+        for (var vx = 0; vx < 6; vx++) {
+          var w1 = 44, x1 = 18 + vx * 84, y1 = fy * cellH + cellH * 0.16, h1 = cellH * 0.62;
+          g.fillStyle = F.frame; g.fillRect(x1 - 5, y1 - 5, w1 + 10, h1 + 10);
+          g.fillStyle = F.glass; g.fillRect(x1, y1, w1, h1);
+          g.fillStyle = 'rgba(188,206,214,0.14)'; g.fillRect(x1, y1, w1 * 0.4, h1);
+        }
+      } else {
+        // 차콜 — 가로 띠창
+        var wy2 = fy * cellH + cellH * 0.3, wh2 = cellH * 0.36;
+        g.fillStyle = F.frame; g.fillRect(0, wy2 - 6, S, wh2 + 12);
+        g.fillStyle = F.glass; g.fillRect(0, wy2, S, wh2);
+        g.fillStyle = 'rgba(198,214,222,0.16)'; g.fillRect(0, wy2, S, wh2 * 0.4);
+        for (var mx2 = 0; mx2 < S; mx2 += 72) { g.fillStyle = F.frame; g.fillRect(mx2, wy2, 4, wh2); }
+      }
+      g.fillStyle = kind === 'charcoal' ? 'rgba(78,86,90,0.85)' : 'rgba(238,238,232,0.55)';
+      g.fillRect(0, (fy + 1) * cellH - 8, S, 8);
+    }
+    return c;
+  }
+
+  /* ── NAVER 워드마크 — 흰 글자, 투명 배경(파사드 상단에 붙인다) ──── */
+  function logoCanvas() {
+    var W = 1024, H = 256, c = cv(W, H), g = c.getContext('2d');
+    g.clearRect(0, 0, W, H);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '700 176px "Helvetica Neue", Helvetica, Arial, sans-serif';
+    g.fillStyle = 'rgba(18,28,34,0.5)';
+    g.fillText('NAVER', W / 2 + 5, H / 2 + 14);       // 살짝 눌린 그림자 — 밝은 유리 위에서도 읽히게
+    g.fillStyle = '#ffffff';
+    g.fillText('NAVER', W / 2, H / 2 + 6);
+    var t = new T.CanvasTexture(c);
+    t.encoding = T.sRGBEncoding;
+    t.anisotropy = 8;
+    t.minFilter = T.LinearMipmapLinearFilter;
+    return t;
+  }
+
+  /* ── 네이버 1784 — 밝은 실버 세로 루버 유리 커튼월 ─────────────────
+     실물 사진 대조: 어두운 청회색 줄무늬가 아니라, 밝은 은빛 상자 하나에
+     0.6 m 간격의 가는 세로 핀이 흐르고 층마다 얇은 알루미늄 슬래브 띠가 놓인다.
+     유리 너머 전동 루버가 은은히 비쳐 세로 결을 만든다. */
   function glass1784Canvas() {
-    var W = 240, H = 320, c = cv(W, H), g = c.getContext('2d'), r = rngFactory(71);
-    // 한 장 = 2.4 m(베이 3칸) × 3.2 m(1층)
-    var grd = g.createLinearGradient(0, 0, W * 0.72, H);
-    grd.addColorStop(0.00, '#5b6873');
-    grd.addColorStop(0.30, '#4a5762');
-    grd.addColorStop(0.64, '#566370');
-    grd.addColorStop(1.00, '#44505a');
+    var W = 512, H = 288, c = cv(W, H), g = c.getContext('2d'), r = rngFactory(71);
+    // 한 장 = 6.4 m × 3.6 m(1층)
+    var grd = g.createLinearGradient(0, 0, W * 0.5, H);
+    grd.addColorStop(0.00, '#9aa8b2');
+    grd.addColorStop(0.34, '#8b99a4');
+    grd.addColorStop(0.70, '#7e8c97');
+    grd.addColorStop(1.00, '#74818c');
     g.fillStyle = grd;
     g.fillRect(0, 0, W, H);
-    // 유리 너머 전동 루버(3 px 주기) — 은은한 세로 결
-    for (var x = 0; x < W; x += 3) {
-      g.fillStyle = 'rgba(20,28,34,' + (0.14 + r() * 0.14) + ')';
-      g.fillRect(x, 0, 1, H);
+    // 유리 너머 전동 루버 — 아주 옅은 세로 결
+    for (var lx = 0; lx < W; lx += 10) {
+      g.fillStyle = 'rgba(92,112,124,' + (0.05 + r() * 0.05) + ')';
+      g.fillRect(lx, 0, 1, H);
     }
-    // 베이(0.8 m) 별 밝기와 반사 얼룩
-    for (var b = 0; b < 3; b++) {
-      var bx = b * W / 3;
-      g.fillStyle = 'rgba(190,206,216,' + (0.05 + r() * 0.09) + ')';
-      g.fillRect(bx, 0, W / 3, H);
-      g.save();
-      g.beginPath(); g.rect(bx, 0, W / 3, H); g.clip();
-      g.fillStyle = 'rgba(228,238,243,' + (0.04 + r() * 0.05) + ')';
-      g.beginPath();
-      g.moveTo(bx - 10, H); g.lineTo(bx + W / 7, 0);
-      g.lineTo(bx + W / 7 + 24, 0); g.lineTo(bx + 14, H);
-      g.closePath(); g.fill();
-      g.restore();
+    // 베이(0.8 m)별 밝기
+    for (var b = 0; b < 8; b++) {
+      g.fillStyle = 'rgba(255,255,255,' + (0.02 + r() * 0.05) + ')';
+      g.fillRect(b * W / 8, 0, W / 8, H);
     }
-    // 층 슬래브 — 알루미늄 밴드(위 0.45 m) + 그림자 선
-    g.fillStyle = '#9ea5a8';
-    g.fillRect(0, 0, W, H * 0.145);
-    g.fillStyle = 'rgba(255,255,255,0.32)';
-    g.fillRect(0, 0, W, 2);
-    g.fillStyle = 'rgba(34,40,44,0.45)';
-    g.fillRect(0, H * 0.145 - 3, W, 3);
-    // 은빛 수직 핀(트리플 스킨 외피) — 베이 경계
+    // 하늘 반사 — 사선
+    g.save();
+    g.globalAlpha = 0.08;
+    g.fillStyle = '#ffffff';
+    g.beginPath(); g.moveTo(-30, H); g.lineTo(W * 0.5, 0); g.lineTo(W * 0.72, 0); g.lineTo(W * 0.12, H); g.closePath(); g.fill();
+    g.restore();
+    // 세로 핀(0.6 m = 48 px) — 밝은 은빛 날 + 오른쪽 그림자
+    for (var x = 0; x < W; x += 48) {
+      g.fillStyle = 'rgba(250,252,253,0.92)';
+      g.fillRect(x, 0, 4, H - 40);
+      g.fillStyle = 'rgba(196,210,218,0.95)';
+      g.fillRect(x + 4, 0, 3, H - 40);
+      g.fillStyle = 'rgba(92,112,124,0.55)';
+      g.fillRect(x + 7, 0, 4, H - 40);
+    }
+    // 층 슬래브 띠(0.5 m) — 알루미늄 커버
+    g.fillStyle = '#b0bcc3';
+    g.fillRect(0, H - 40, W, 40);
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    g.fillRect(0, H - 40, W, 3);
+    g.fillStyle = 'rgba(70,86,98,0.7)';
+    g.fillRect(0, H - 4, W, 4);
+    // 베이 경계 세로 프레임(1.6 m) — 핀보다 조금 두껍게
+    for (var mx = 0; mx < W; mx += 128) {
+      g.fillStyle = 'rgba(238,244,246,0.55)';
+      g.fillRect(mx, 0, 5, H - 40);
+      g.fillStyle = 'rgba(132,146,154,0.35)';
+      g.fillRect(mx + 5, 0, 3, H - 40);
+    }
+    return c;
+  }
+
+  /* (구) 은빛 수직핀 샘플 — 사용하지 않는다 */
+  function silverCanvasLegacy() {
+    var W = 240, H = 320, c = cv(W, H), g = c.getContext('2d'), r = rngFactory(71);
+    g.fillStyle = '#c2c7c9';
+    g.fillRect(0, 0, W, H);
     [0, W / 3, (2 * W) / 3].forEach(function (mx) {
       g.fillStyle = '#c2c7c9';
       g.fillRect(mx, 0, 2.4, H);
@@ -647,12 +820,20 @@ window.DIORAMA_MAT = (function () {
     var lawnTex = finish(grassCanvas('#788a5e', true, 43), 7, 7, { aniso: aniso });
     var roofTex = finish(roofCanvas('#8f8c85', 53), 5, 5, { aniso: aniso });
     var roofAptTex = finish(roofCanvas('#a09c93', 59), 5, 5, { aniso: aniso });
-    var gfGlassTex = finish(gfGlassCanvas(), 3.2, 3.2, { aniso: aniso });
-    var silverTex = finish(silverCanvas(), 2.4, 3.2, { aniso: aniso });
-    var glass1784Tex = finish(glass1784Canvas(), 2.4, 3.2, { aniso: aniso });
-    var kineticTex = finish(kineticCanvas(), 2.4, 2.4, { aniso: aniso });
-    var aptTex = finish(apartmentCanvas(), 12.8, 12.8, { aniso: aniso });
-    var shopTex = finish(shopCanvas(), 12.8, 6.4, { aniso: aniso });
+    var gfGlassTex = finish(gfGlassCanvas(false), 12.8, 6.4);
+    var gfGlassTexB = finish(gfGlassCanvas(true), 12.8, 6.4);
+    var silverTex = finish(silverCanvas(), 2.4, 3.2);
+    var glass1784Tex = finish(glass1784Canvas(), 6.4, 3.6);
+    var kineticTex = finish(kineticCanvas(), 2.4, 2.4);
+    var aptTex = finish(apartmentCanvas(83, 1), 12.8, 12.8);
+    var aptTex2 = finish(apartmentCanvas(89, 2), 12.8, 12.8);
+    var schoolTex = finish(schoolCanvas(), 12.8, 6.4);
+    var shopBrickTex = finish(shopFacadeCanvas('brick', 137), 12.8, 12.8);
+    var shopStoneTex = finish(shopFacadeCanvas('stone', 139), 12.8, 12.8);
+    var shopCharTex = finish(shopFacadeCanvas('charcoal', 149), 12.8, 12.8);
+    var shopWoodTex = finish(shopFacadeCanvas('wood', 151), 12.8, 12.8);
+    var logoTex = logoCanvas();
+    var shopTex = finish(shopCanvas(), 12.8, 6.4);
     var curbTex = finish(curbCanvas(), 1.0, 1.0, { aniso: aniso });
     var plazaTex = finish(plazaCanvas(), 1.6, 1.6, { aniso: aniso });
     var blockPaveTex = finish(blockPaveCanvas(), 2.4, 2.4, { aniso: aniso });
@@ -661,6 +842,7 @@ window.DIORAMA_MAT = (function () {
     var waterNorm = finish(waterNormalCanvas(), 11, 11, { linear: true, aniso: aniso });
 
     var M = {};
+    var aptCache = {};
     function lit(opts) {
       if (env) { opts.envMap = env; }
       return opts;
@@ -698,9 +880,26 @@ window.DIORAMA_MAT = (function () {
     });
 
     M.gfGlass = new T.MeshStandardMaterial(lit({
-      map: gfGlassTex, color: 0xc4d8c9,
-      roughness: 0.16, metalness: 0.55, envMapIntensity: 1.0
+      map: gfGlassTex, color: 0xffffff,
+      roughness: 0.16, metalness: 0.30, envMapIntensity: 0.85
     }));
+    // 상층부 — 하늘을 받아 밝게 뜨는 연두 유리
+    M.gfGlassBright = new T.MeshStandardMaterial(lit({
+      map: gfGlassTexB, color: 0xffffff,
+      roughness: 0.16, metalness: 0.30, envMapIntensity: 0.85
+    }));
+    // 그린팩토리 상·중·하단 톤 — 아래는 짙은 딥그린, 위는 하늘을 받아 연두
+    var gfTintCache = {};
+    M.gfGlassTint = function (tint) {
+      var key = 't' + tint;
+      if (!gfTintCache[key]) {
+        gfTintCache[key] = new T.MeshStandardMaterial(lit({
+          map: gfGlassTex, color: tint,
+          roughness: 0.16, metalness: 0.30, envMapIntensity: 0.85
+        }));
+      }
+      return gfTintCache[key];
+    };
     M.gfLouver = new T.MeshStandardMaterial({
       color: 0x4f7a52, roughness: 0.5, metalness: 0.3, envMapIntensity: 0.55,
       vertexColors: true
@@ -713,11 +912,26 @@ window.DIORAMA_MAT = (function () {
       map: silverTex, color: 0xffffff,
       roughness: 0.34, metalness: 0.5, envMapIntensity: 0.8
     }));
-    // 1784 — 저반사 청회색 유리 커튼월(은빛 핀·알루미늄 슬래브가 텍스처에 들어 있다)
+    // 1784 — 밝은 실버 세로 루버 유리 커튼월
     M.glass1784 = new T.MeshStandardMaterial(lit({
-      map: glass1784Tex, color: 0xffffff,
-      roughness: 0.17, metalness: 0.52, envMapIntensity: 1.2
+      map: glass1784Tex, color: 0xccd6dd,
+      roughness: 0.46, metalness: 0.22, envMapIntensity: 0.45
     }));
+    // 1784 중간 설비·피난층의 어두운 유리 띠
+    M.band1784 = new T.MeshStandardMaterial(lit({
+      map: atriumTex, color: 0x8b9ba6,
+      roughness: 0.2, metalness: 0.5, envMapIntensity: 0.8
+    }));
+    // 1784 동측 차콜 포디움
+    M.charcoalWall = new T.MeshStandardMaterial(lit({
+      map: shopCharTex, color: 0x9aa1a5,
+      roughness: 0.52, metalness: 0.3, envMapIntensity: 0.8
+    }));
+    // NAVER 워드마크(파사드 상단)
+    M.logo = new T.MeshBasicMaterial({
+      map: logoTex, transparent: true, depthWrite: false,
+      side: T.DoubleSide, toneMapped: false
+    });
     // 1784 저층부 — 타공 메탈 폴딩 패널
     M.kinetic = new T.MeshStandardMaterial(lit({
       map: kineticTex, color: 0xd6dadc,
@@ -741,9 +955,32 @@ window.DIORAMA_MAT = (function () {
     M.stone = new T.MeshStandardMaterial({
       map: stoneTex, color: 0xffffff, roughness: 0.88, metalness: 0.0
     });
+    M.school = new T.MeshStandardMaterial({
+      map: schoolTex, color: 0xffffff, roughness: 0.92, metalness: 0.0
+    });
+    M.roofWhite = new T.MeshStandardMaterial({
+      map: roofTex, color: 0xe6e9ea, roughness: 0.94, metalness: 0.0
+    });
+    M.roofGreen = new T.MeshStandardMaterial({
+      map: roofTex, color: 0x7fa06a, roughness: 0.95, metalness: 0.0
+    });
     M.shop = new T.MeshStandardMaterial({
       map: shopTex, color: 0xffffff, roughness: 0.9, metalness: 0.0
     });
+    // 상가 외벽 4종 — 건물마다 다른 재질로 골라 쓴다
+    var shopFamTex = {
+      brick: shopBrickTex, stone: shopStoneTex, charcoal: shopCharTex, wood: shopWoodTex
+    };
+    var shopFamCache = {};
+    M.shopFamily = function (kind) {
+      var k = shopFamTex[kind] ? kind : 'stone';
+      if (!shopFamCache[k]) {
+        shopFamCache[k] = new T.MeshStandardMaterial({
+          map: shopFamTex[k], color: 0xffffff, roughness: 0.9, metalness: 0.02
+        });
+      }
+      return shopFamCache[k];
+    };
     M.curb = new T.MeshStandardMaterial({
       map: curbTex, color: 0xf4efe4, roughness: 0.9, metalness: 0.0
     });
@@ -755,11 +992,16 @@ window.DIORAMA_MAT = (function () {
       map: blockPaveTex, color: 0xc8c2b6, roughness: 0.95, metalness: 0.0,
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
     });
-    M.apt = function (tint) {
-      return new T.MeshStandardMaterial({
-        map: aptTex, color: tint === undefined ? 0xffffff : tint,
-        roughness: 0.92, metalness: 0.0
-      });
+    M.apt = function (tint, variant) {
+      var key = 'a' + (tint === undefined ? 'def' : tint) + '_' + (variant || 1);
+      if (!aptCache[key]) {
+        aptCache[key] = new T.MeshStandardMaterial({
+          map: variant === 2 ? aptTex2 : aptTex,
+          color: tint === undefined ? 0xffffff : tint,
+          roughness: 0.92, metalness: 0.0
+        });
+      }
+      return aptCache[key];
     };
     M.metal = function (color, rough) {
       return new T.MeshStandardMaterial(lit({

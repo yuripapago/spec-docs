@@ -587,21 +587,31 @@ window.DIORAMA_DETAIL = (function () {
       })();
     })();
 
-    /* ═══ 3. 상가 — 쇼윈도 · 간판 띠 · 캐노피 · 파라펫 · 루프탑 설비 ═══ */
+    /* ═══ 3. 상가 — 건물마다 다른 1층 점포 · 간판 · 어닝 · 파라펫 · 루프탑 ═══
+       같은 베이지 상자로 보이지 않도록 건물마다 점포 유형(카페·베이커리·편의점·음식점·약국·은행)을
+       돌려 쓰고, 간판 띠 색·어닝 색·창 높이·기둥 간격·캐노피 내밀기를 모두 조금씩 다르게 준다. */
     (function retail() {
       var glass = new MB(false);
-      var special = [];
-      D.buildings.forEach(function (b) {
-        if (b.n === '네이버 그린팩토리' || b.n === '네이버 1784') special.push(b);
-      });
+      /* 점포 유형별 간판/어닝/실내 톤 — 모형 톤을 해치지 않는 채도로 */
+      var STYLES = [
+        { sign: 0x8a5a3e, awn: 0x96704f, glass: 0x7d7462 },   // 카페 — 우드 브라운
+        { sign: 0xd2c2a2, awn: 0xae9469, glass: 0x867b64 },   // 베이커리 — 크림
+        { sign: 0x2f7d58, awn: 0x3f6f54, glass: 0x74857a },   // 편의점 — 그린
+        { sign: 0xa8443a, awn: 0x7f4a44, glass: 0x7d6a5b },   // 음식점 — 레드
+        { sign: 0x3f7f8f, awn: 0x456e79, glass: 0x74858c },   // 약국 — 청록
+        { sign: 0x2b3d59, awn: 0x3a465a, glass: 0x6b7b88 },   // 은행 — 네이비
+        { sign: 0x6d5a86, awn: 0x61557a, glass: 0x7a7486 },   // 학원 — 퍼플
+        { sign: 0x4b5c4a, awn: 0x55644e, glass: 0x73806f }    // 꽃집 — 딥그린
+      ];
+      var PARA = 0xd5d0c4, FRAME = 0xcfc8b8;
+      var shopIdx = 0;
+
       function isSpecial(b) {
         return b === gfTower || b === gfPodium || b === n1784;
       }
-      var SIGN = 0xb3a998, AWN = 0xa9a094, PARA = 0xd5d0c4, FRAME = 0xcfc8b8;
-      var WARM = 0x9b8e76;
 
-      /* 세로 기동 — 상가 칸을 나누는 석재 기둥(파사드 텍스처의 칸 리듬을 3D 로) */
-      function piers(ring, yBase, top) {
+      /* 세로 기동 — 점포 칸을 나누는 기둥(간격은 건물마다 다르다) */
+      function piers(ring, yBase, top, spacing) {
         var ccw = signedArea(ring) > 0;
         for (var i = 0; i < ring.length; i++) {
           var a = ring[i], b = ring[(i + 1) % ring.length];
@@ -610,14 +620,39 @@ window.DIORAMA_DETAIL = (function () {
           if (L < 3.2) continue;
           var ux = dx / L, uz = dz / L;
           var ox = ccw ? uz : -uz, oz = ccw ? -ux : ux;
-          var n = Math.max(1, Math.round(L / 4.6));
-          for (var k = 0; k < n; k++) {
-            var t = (k + 0.5) / n;
+          var n = Math.max(1, Math.round(L / spacing));
+          for (var k = 0; k <= n; k++) {
+            var t = k / n;
             var mx = a[0] + dx * t + ox * 0.05, mz = a[1] + dz * t + oz * 0.05;
             var hh = top - 0.2;
             var box = uvBox(0.44, hh, 0.32);
             box.translate(0, hh / 2 + 0.2, 0);
             trim.push(box, mat4(mx, yBase, mz, Math.atan2(-uz, ux)), FRAME);
+            box.dispose();
+          }
+        }
+      }
+
+      /* 간판 판 — 간판 띠 위에 점포 칸 폭으로 나눠 붙는 작은 사인보드 */
+      function signPlaques(ring, y, colorA, colorB, spacing) {
+        var ccw = signedArea(ring) > 0;
+        for (var i = 0; i < ring.length; i++) {
+          var a = ring[i], b = ring[(i + 1) % ring.length];
+          var dx = b[0] - a[0], dz = b[1] - a[1];
+          var L = Math.hypot(dx, dz);
+          if (L < 4) continue;
+          var ux = dx / L, uz = dz / L;
+          var ox = ccw ? uz : -uz, oz = ccw ? -ux : ux;
+          var n = Math.max(1, Math.round(L / spacing));
+          for (var k = 0; k < n; k++) {
+            if (k % 3 === 2) continue;                 // 한 칸씩 비워 분할을 만든다
+            var t = (k + 0.5) / n;
+            var mx = a[0] + dx * t + ox * 0.3, mz = a[1] + dz * t + oz * 0.3;
+            var w = Math.min(L / n - 0.9, 3.4);
+            if (w < 1.2) continue;
+            var box = uvBox(w, 0.5, 0.14);
+            box.translate(0, 0.25, 0);
+            trim.push(box, mat4(mx, y, mz, Math.atan2(-uz, ux)), (k % 2 ? colorB : colorA));
             box.dispose();
           }
         }
@@ -631,19 +666,24 @@ window.DIORAMA_DETAIL = (function () {
         var lowShop = H <= 22 && (b.k === 'commercial' || b.k === 'yes' || b.k === 'civic');
         var podium = !lowShop && H >= 12 && (b.k === 'apartments' || b.k === 'commercial' || b.k === 'civic');
         if (!lowShop && !podium) return;
+        if (b.k === 'school') return;                 // 학교에는 상가 1층을 두지 않는다
 
+        var st = STYLES[shopIdx % STYLES.length];
+        var pi = shopIdx;
+        shopIdx++;
+
+        var bb0 = bboxOf(pts);
         var base = lowShop ? pts : scaledPoly(pts, 1 + 0.9 / Math.max(8, Math.max(
-          bboxOf(pts)[1] - bboxOf(pts)[0], bboxOf(pts)[3] - bboxOf(pts)[2])));
+          bb0[1] - bb0[0], bb0[3] - bb0[2])));
         var topY = lowShop ? H : 6.8;
         var y0 = GROUND;
 
-        // 1층 쇼윈도(따뜻한 실내 톤) — 파사드 텍스처의 창·간판 그림을 살리도록 아래 절반만 감싸고,
-        // 위·아래 창틀 띠와 세로 기둥으로 "점포 칸"을 만든다.
-        var winH = lowShop ? 1.85 : 1.65;
-        var yWin = lowShop ? 1.0 : 1.05;
+        // 1층 쇼윈도 — 건물마다 창 높이·아래틀이 다르다
+        var winH = (lowShop ? 1.85 : 1.65) + (pi % 4) * 0.11;
+        var yWin = (lowShop ? 1.0 : 1.05) + (pi % 3) * 0.08;
         if (yWin + winH < topY - 0.6) {
           var gw = ringGeo(growPoly(base, 0.07), scaledPoly(base, 0.99), winH);
-          glass.push(gw, bandMatrix(y0 + yWin), WARM);
+          glass.push(gw, bandMatrix(y0 + yWin), st.glass);
           gw.dispose();
           [[y0 + yWin - 0.26, 0.26], [y0 + yWin + winH - 0.04, 0.3]].forEach(function (fr) {
             var gf = ringGeo(growPoly(base, 0.2), scaledPoly(base, 0.99), fr[1]);
@@ -651,21 +691,25 @@ window.DIORAMA_DETAIL = (function () {
             gf.dispose();
           });
         }
-        // 간판 띠 — 차분한 모형 톤, 창 위 얇은 띠
+        // 간판 띠 — 점포 유형 색, 위에 작은 사인보드를 나눠 붙인다
         var ySign = lowShop ? Math.min(yWin + winH + 0.3, H - 1.4) : 3.2;
-        if (ySign + 0.95 < topY) {
-          var gs = ringGeo(growPoly(base, 0.26), scaledPoly(base, 0.99), 0.9);
-          trim.push(gs, bandMatrix(y0 + ySign), SIGN);
+        var signH = 0.75 + (pi % 3) * 0.13;
+        if (ySign + signH + 0.05 < topY) {
+          var gs = ringGeo(growPoly(base, 0.26), scaledPoly(base, 0.99), signH);
+          trim.push(gs, bandMatrix(y0 + ySign), st.sign);
           gs.dispose();
+          signPlaques(growPoly(base, 0.32), y0 + ySign + 0.22, st.sign, st.awn,
+            3.6 + (pi % 3) * 0.8);
           stats.shopBands++;
         }
-        // 입구 캐노피(어닝) — 간판 아래로 1.4 m 내밀고, 얇은 판
-        var yAwn = ySign - 0.06;
-        var ga = ringGeo(growPoly(base, lowShop ? 1.5 : 1.2), scaledPoly(base, 0.99), 0.17);
-        trim.push(ga, bandMatrix(y0 + yAwn), AWN);
+        // 입구 캐노피(어닝) — 간판 띠 아래로 내밀고, 내밀기와 색이 건물마다 다르다
+        var yAwn = ySign - 0.3;
+        var ga = ringGeo(growPoly(base, (lowShop ? 1.5 : 1.2) + (pi % 3) * 0.25),
+          scaledPoly(base, 0.99), 0.17);
+        trim.push(ga, bandMatrix(y0 + yAwn), st.awn);
         ga.dispose();
-        // 세로 기동 — 점포 칸 리듬
-        piers(base, y0, lowShop ? Math.min(3.55, H - 0.8) : 4.6);
+        // 세로 기동 — 점포 칸 리듬(3.6~5.2 m)
+        piers(base, y0, lowShop ? Math.min(3.55, H - 0.8) : 4.6, 3.6 + (pi % 3) * 0.7);
         // 옥상 파라펫
         var gp = ringGeo(growPoly(pts, 0.2), scaledPoly(pts, 0.985), 0.55);
         trim.push(gp, bandMatrix(y0 + H - 0.5), PARA);
@@ -691,7 +735,7 @@ window.DIORAMA_DETAIL = (function () {
           trim.push(box2, mat4(ux2, y0 + H, uz2, 0), 0xacb0aa);
           box2.dispose();
         }
-        // 계단실(탐상형) + 실외기 열 — 옥상이 통으로 비어 보이지 않게
+        // 계단실(탑상형) + 실외기 열 — 옥상이 통으로 비어 보이지 않게
         var sw = clamp(w * 0.13, 2.0, 3.6), sd = clamp(d * 0.13, 2.0, 3.4);
         var sx = c[0] - 0.24 * w, sz = c[1] - 0.26 * d;
         if (!pointInRing(sx, sz, pts)) { sx = c[0]; sz = c[1]; }
@@ -716,7 +760,7 @@ window.DIORAMA_DETAIL = (function () {
       if (glass.p.length) {
         var gmesh = new T.Mesh(glass.build(), new T.MeshStandardMaterial({
           vertexColors: true, roughness: 0.2, metalness: 0.3,
-          emissive: 0x4a3d29, emissiveIntensity: 0.55,
+          emissive: 0x3c3226, emissiveIntensity: 0.34,
           polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
         }));
         gmesh.receiveShadow = true;

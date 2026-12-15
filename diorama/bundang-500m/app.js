@@ -765,6 +765,18 @@
     return m;
   }
 
+  /* NAVER 워드마크 — 파사드 상단에 0.35 m 띄워 붙는 평면(가로 w m) */
+  function logoPlane(w, x, y, z, ry) {
+    var m = new T.Mesh(new T.PlaneGeometry(w, w * 0.25), MAT.logo);
+    m.position.set(x, y, z);
+    m.rotation.y = ry;
+    m.castShadow = false;
+    m.receiveShadow = false;
+    m.renderOrder = 3;
+    scene.add(m);
+    return m;
+  }
+
   /* 정점 색을 가진 지오메트리 병합기 — 루버·장비를 draw call 1로 */
   function Builder() { this.p = []; this.n = []; this.c = []; }
   Builder.prototype.push = function (geo, matrix, colorHex) {
@@ -822,7 +834,10 @@
     });
   }
 
-  /* ── 그린팩토리 — 라임스톤 포디움 + 초록 수직 루버 타워 ── */
+  /* ── 그린팩토리 — 라임스톤 포디움 + 딥그린 유리 격자 타워 ──────────────
+     실물 사진 대조: 초록 수직 루버가 아니라 짙은 에메랄드 반사유리의 사각 패널 격자이고,
+     상층부는 하늘을 받아 연두로 뜬다. 최상단에는 흰 NAVER 워드마크.
+     예전 0.46 m 루버 형상은 원거리 서브픽셀에서 물결(모아레)을 만들어 걷어냈다. */
   (function greenFactory() {
     if (!gfTower) return;
     var pts = cleanRing(gfTower.p);
@@ -830,55 +845,28 @@
     var c = centroidOf(pts);
     var bb = bboxOf(pts);
 
-    // 타워 유리체(불규칙 격자 커튼월)
-    var g = new T.ExtrudeGeometry(polyShape(pts), { depth: H, bevelEnabled: false, steps: 1 });
-    g.computeVertexNormals();
-    var tower = new T.Mesh(g, [MAT.roof, MAT.gfGlass]);
-    tower.rotation.x = -Math.PI / 2;
-    tower.position.y = GROUND;
-    tower.castShadow = true;
-    tower.receiveShadow = true;
-    scene.add(tower);
+    // 타워 — 딥그린 유리 격자 3단(아래 짙게 → 위 밝게)
+    [[0, 44, MAT.gfGlassTint(0xb9cbaf)], [44, 92, MAT.gfGlassTint(0xe2eedb)], [92, H, MAT.gfGlassBright]].forEach(function (s) {
+      var hh = s[1] - s[0];
+      var g = new T.ExtrudeGeometry(polyShape(pts), { depth: hh, bevelEnabled: false, steps: 1 });
+      g.computeVertexNormals();
+      var mesh = new T.Mesh(g, [MAT.roofWhite, s[2]]);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.y = GROUND + s[0];
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+    });
 
-    // 시그니처 초록 수직 루버(네이버 그린 5색) — 외곽선 모서리를 따라 촘촘히
-    var greens = [0x4b7d55, 0x568c5f, 0x3f6f4b, 0x639a68, 0x35604a];
-    var B = new Builder();
-    var finBottom = 4.4, finTop = H - 1.4, finH = finTop - finBottom;
-    var finGeo = new T.BoxGeometry(0.14, finH, 1);
-    for (var e = 0; e < pts.length; e++) {
-      var a = pts[e], b = pts[(e + 1) % pts.length];
-      var dx = b[0] - a[0], dz = b[1] - a[1];
-      var len = Math.hypot(dx, dz);
-      if (len < 1.5) continue;
-      dx /= len; dz /= len;
-      var q = new T.Quaternion().setFromEuler(new T.Euler(0, -Math.atan2(dz, dx), 0));
-      var i2 = 0;
-      for (var d = 0.25; d < len - 0.2; d += 0.46, i2++) {
-        var depth = 0.24 + ((e * 3 + i2) % 5) * 0.02;
-        var m = new T.Matrix4();
-        m.compose(new T.Vector3(a[0] + dx * d, GROUND + finBottom + finH / 2, a[1] + dz * d),
-          q, new T.Vector3(1, 1, depth));
-        B.push(finGeo, m, greens[(e + i2) % 5]);
-      }
-    }
-    var finMesh = B.mesh(MAT.gfLouver);
-    finMesh.castShadow = false;          // 루버가 유리면에 짓는 그림자를 없애 "유리 뒤 초록" 톤을 살린다
-    finMesh.receiveShadow = false;
-    scene.add(finMesh);
-    finGeo.dispose();
-    // 유리 베일 — 루버가 유리 안쪽에 있는 실제 구성(외부 단열유리 + 내부 수직루버)
-    var veilG = new T.ExtrudeGeometry(polyShape(scaledPoly(pts, 1.006)), { depth: finH + 0.4, bevelEnabled: false });
-    var veil = new T.Mesh(veilG, MAT.gfVeil);
-    veil.rotation.x = -Math.PI / 2;
-    veil.position.y = GROUND + finBottom - 0.2;
-    veil.castShadow = false;
-    veil.receiveShadow = false;
-    scene.add(veil);
+    // 유리 상자의 네 귀 — 은빛 모서리 포스트
+    pts.forEach(function (p) {
+      meshBox(0.5, H, 0.5, p[0], GROUND + H / 2, p[1], MAT.metal(0xd8ddd7, 0.5));
+    });
 
     // 상단 파라펫(링 — 옥상 잔디를 덮지 않는다)
-    ringMesh(scaledPoly(pts, 1.004), scaledPoly(pts, 0.98), GROUND + H - 0.35, 1.45, MAT.metal(0xd3d4cc, 0.62));
+    ringMesh(scaledPoly(pts, 1.004), scaledPoly(pts, 0.975), GROUND + H - 0.35, 1.4, MAT.metal(0xdadfd8, 0.6));
 
-    // 옥상: 잔디 + 헬리패드 + 설비 + 코어 펜트하우스
+    // 옥상: 잔디 + 헬리패드 + 설비
     var roofY = GROUND + H;
     scene.add(flatPoly(scaledPoly(pts, 0.9), roofY + 0.06, MAT.roofLawn));
     var pad = new T.Mesh(new T.CircleGeometry(7.4, 44), MAT.pad('H'));
@@ -887,7 +875,12 @@
     scene.add(pad);
     meshBox(12, 3.4, 9, bb[0] + 14, roofY + 1.7, bb[2] + 12, MAT.metal(0xc4c4bd, 0.7));
     meshBox(5, 2.2, 4, bb[0] + 10, roofY + 1.1, bb[3] - 8, MAT.metal(0xb9bab2, 0.75));
-    meshBox(4.4, 2.6, 3.4, bb[0] + 18, roofY + 1.3, bb[3] - 10, MAT.metal(0xb2b4ad, 0.75));
+
+    // 최상단 NAVER 워드마크 — 사진처럼 상단 모서리에 흰 글자
+    logoPlane(18, (bb[0] + bb[1]) / 2 + 12, roofY - 6.4, bb[2] - 0.35, Math.PI);
+    logoPlane(18, (bb[0] + bb[1]) / 2 + 12, roofY - 6.4, bb[3] + 0.35, 0);
+    logoPlane(18, bb[0] - 0.35, roofY - 6.4, (bb[2] + bb[3]) / 2, -Math.PI / 2);
+    logoPlane(18, bb[1] + 0.35, roofY - 6.4, (bb[2] + bb[3]) / 2, Math.PI / 2);
 
     // 저층부 포디움(라임스톤 프레임 + 유리 로비 + 옥상 정원)
     if (gfPodium) {
@@ -896,7 +889,7 @@
       var pbb = bboxOf(pp);
       var pg = new T.ExtrudeGeometry(polyShape(pp), { depth: pH, bevelEnabled: false, steps: 1 });
       pg.computeVertexNormals();
-      var pod = new T.Mesh(pg, [MAT.roof, MAT.stone]);
+      var pod = new T.Mesh(pg, [MAT.roofWhite, MAT.stone]);
       pod.rotation.x = -Math.PI / 2;
       pod.position.y = GROUND;
       pod.castShadow = true;
@@ -927,169 +920,89 @@
     }
   })();
 
-  /* ── 네이버 1784 — 트리플 스킨 유리 매스 3개 + 깊은 아트리움 2개 ────
-     실물(삼우종합건축) 대조: 저반사 유리 커튼월 + 은빛 수직핀 + 알루미늄 층 슬래브,
-     매스 사이 아트리움은 3.4 m 들어간 진한 청록 유리 슬롯(내부 층 슬래브·기둥이 비친다),
-     저층부(포디움·1~5F)는 타공 메탈 폴딩 패널(Kinetic Facade)로 상부와 질감을 나눈다. */
+  /* ── 네이버 1784 — 단일 은빛 유리 타워 + 동측 차콜 포디움 + 필로티 ──────
+     실물 사진 대조: 아트리움으로 본체를 가르지 않은 하나의 매끈한 직육면체(29F·135 m).
+     밝은 실버 세로 루버 커튼월 + 층별 알루미늄 슬래브 띠, 높이 47 % 지점에 한 층짜리
+     어두운 유리 띠. 동쪽(정자일로 쪽)에 3~4층 차콜 포디움, 1층은 기둥열(열주)로 띄운다.
+     옥상은 은회색 설비·테두리만 두고 R 패드·녹색 잔디는 없앤다. */
   (function naver1784() {
     if (!n1784) return;
     var bb = bboxOf(cleanRing(n1784.p));
     var x0 = bb[0], x1 = bb[1], z0 = bb[2], z1 = bb[3];
-    var baseH = 8.6;                                // 저층부(파일로티) 높이
-    var floorM = MAT.metal(0xb6babc, 0.58);         // 층 슬래브·파라펫(알루미늄)
-    var zA = z0 + 3.2, zB = z1 - 3.2;
-    var ATM_INSET = 3.4;                            // 아트리움 리세스 깊이(m)
+    var H = n1784.h;                    // 135
+    var baseH = 9.4;                    // 필로티(1~2층) 높이
+    var POD_W = 17.5;                   // 동측 차콜 포디움 폭
+    var tx0 = x0 + 1.0, tx1 = x1 - POD_W;
+    var tz0 = z0 + 1.0, tz1 = z1 - 1.0;
+    var tw = tx1 - tx0, td = tz1 - tz0;
+    var tcx = (tx0 + tx1) / 2, tcz = (tz0 + tz1) / 2;
+    var shaftH = H - baseH;
+    var topY = GROUND + H;
+    var ALU = MAT.metal(0xc9cfd2, 0.5);
+    var PARA = MAT.metal(0xcdd3d6, 0.45);
 
-    // 파일로티 — 유리 베이스(2 m 들여 앉힌) + 기준층 슬래브(0.3 m 내민 소핏)
-    meshBox(x1 - x0 - 4.0, baseH, z1 - z0 - 4.0, (x0 + x1) / 2, GROUND + baseH / 2,
-      (z0 + z1) / 2, MAT.darkGlass);
-    meshBox(x1 - x0 + 0.6, 0.9, z1 - z0 + 0.6, (x0 + x1) / 2, GROUND + baseH + 0.45,
-      (z0 + z1) / 2, floorM);
+    /* 1) 필로티 — 4.4 m 들어간 로비 유리 + 외곽 기둥열(열주) */
+    meshBox(tw - 8.8, baseH - 1.0, td - 8.8, tcx, GROUND + (baseH - 1.0) / 2, tcz, MAT.darkGlass);
+    var colB = new Builder();
+    var colGeo = new T.BoxGeometry(0.95, baseH - 1.0, 0.95);
+    function colAt(cx, cz) {
+      var m = new T.Matrix4();
+      m.setPosition(cx, GROUND + (baseH - 1.0) / 2, cz);
+      colB.push(colGeo, m, 0x3d4346);
+    }
+    for (var cx = tx0 + 1.2; cx < tx1 - 0.6; cx += 7.2) { colAt(cx, tz0 + 1.0); colAt(cx, tz1 - 1.0); }
+    for (var cz = tz0 + 1.0; cz < tz1 - 0.6; cz += 7.2) { colAt(tx0 + 1.0, cz); colAt(tx1 - 1.0, cz); }
+    var colMesh = colB.mesh(MAT.metal(0x41484b, 0.5));
+    colMesh.castShadow = true;
+    scene.add(colMesh);
+    colGeo.dispose();
+    // 기준층 슬래브(살짝 내민 소핏)
+    meshBox(tw + 1.5, 0.95, td + 1.5, tcx, GROUND + baseH - 0.2, tcz, ALU);
 
-    var masses = [
-      { x0: x0 + 1.0, x1: x0 + 25.0, top: 22, name: 'podium' },
-      { x0: x0 + 33.0, x1: x0 + 64.0, top: 121, name: 'sub' },
-      { x0: x0 + 72.0, x1: x1 - 1.0, top: 135, name: 'tower' }
-    ];
-    var atria = [
-      { x0: x0 + 25.0, x1: x0 + 33.0, top: 22 },
-      { x0: x0 + 64.0, x1: x0 + 72.0, top: 121 }
-    ];
-
-    // 아트리움 — 3.4 m 들어간 유리 슬롯. 안쪽에 층 슬래브·수직 기둥이 들어가
-    // 멀리서도 "매스 세 개가 유리 아트리움 두 개로 이어진" 분절이 읽힌다.
-    atria.forEach(function (a) {
-      var hh = a.top - baseH;
-      var wA = a.x1 - a.x0;
-      var za = zA + ATM_INSET, zb = zB - ATM_INSET;
-      var zc = (za + zb) / 2, xc = (a.x0 + a.x1) / 2;
-
-      // 내부 구조(유리 너머로 보이는 층 슬래브 + 세로 기둥)
-      var inner = new Builder();
-      var plate = new T.BoxGeometry(wA - 1.6, 0.42, zb - za - 1.2);
-      for (var fy = 0; fy < hh - 2.2; fy += 6.4) {
-        var mp = new T.Matrix4();
-        mp.setPosition(xc, GROUND + baseH + fy + 0.21, zc);
-        inner.push(plate, mp, fy < 12 ? 0x8f9a9c : 0xa6afb1);
-      }
-      plate.dispose();
-      var col = new T.BoxGeometry(0.6, hh, 0.6);
-      [-0.3, 0.3].forEach(function (fx) {
-        var mc = new T.Matrix4();
-        mc.setPosition(xc + fx * wA, GROUND + baseH + hh / 2, zc + (zb - za) * 0.18);
-        inner.push(col, mc, 0x63706f);
-      });
-      col.dispose();
-      var innerMesh = inner.mesh(new T.MeshStandardMaterial({
-        vertexColors: true, roughness: 0.72, metalness: 0.18
-      }));
-      innerMesh.castShadow = false;
-      innerMesh.receiveShadow = true;
-      scene.add(innerMesh);
-
-      // 아트리움 유리 — 진한 청록, 살짝 비치는 톤
-      var g = boxGeo(wA, hh, zb - za);
-      var m = new T.Mesh(g, MAT.atriumDark);
-      m.position.set(xc, GROUND + baseH + hh / 2, zc);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      scene.add(m);
-
-      // 슬롯 앞·뒤 세로 프레임(유리면을 나누는 기둥)과 매스 경계 기둥
-      [za, zb].forEach(function (fz) {
-        [-1, 0, 1].forEach(function (fx) {
-          meshBox(0.5, hh, 0.5, xc + fx * (wA / 2 - 0.5), GROUND + baseH + hh / 2, fz,
-            MAT.metal(0xa9aeb0, 0.55));
-        });
-      });
-      [a.x0, a.x1].forEach(function (fx) {
-        meshBox(0.85, hh, zb - za + ATM_INSET * 2, fx, GROUND + baseH + hh / 2, zc,
-          MAT.metal(0xb2b6b8, 0.6));
-      });
-      // 유리 지붕 띠(슬롯 위 덮개)
-      meshBox(wA + 1.0, 0.55, zb - za + 1.0, xc, GROUND + a.top + 0.28, zc,
-        MAT.metal(0xb2b6b8, 0.5));
+    /* 2) 본체 — 하나의 매끈한 은빛 유리 상자 */
+    var shaft = meshBox(tw, shaftH, td, tcx, GROUND + baseH + shaftH / 2, tcz, MAT.glass1784);
+    shaft.castShadow = true;
+    // 네 귀의 은빛 모서리 기둥 — 상자의 윤곽을 또렷하게
+    [[tx0, tz0], [tx1, tz0], [tx0, tz1], [tx1, tz1]].forEach(function (p) {
+      meshBox(0.5, shaftH, 0.5, p[0], GROUND + baseH + shaftH / 2, p[1], ALU);
     });
+    // 높이 47 % 지점 — 한 층짜리 어두운 유리 띠(피난·설비층)
+    meshBox(tw + 0.36, 3.4, td + 0.36, tcx, GROUND + baseH + shaftH * 0.47, tcz, MAT.band1784);
 
-    // 매스 3개 — 트리플 스킨 유리 커튼월
-    masses.forEach(function (m) {
-      var w = m.x1 - m.x0, hh = m.top - baseH;
-      var g = boxGeo(w, hh, zB - zA - 0.8);
-      var mm = new T.Mesh(g, MAT.glass1784);
-      mm.position.set((m.x0 + m.x1) / 2, GROUND + baseH + hh / 2, (zA + zB) / 2);
-      mm.castShadow = true;
-      mm.receiveShadow = true;
-      scene.add(mm);
+    /* 3) 상단 파라펫 + 옥상 — 은회색 설비와 테두리만 */
+    meshBox(tw + 0.6, 1.35, 0.45, tcx, topY + 0.62, tz0 - 0.1, PARA);
+    meshBox(tw + 0.6, 1.35, 0.45, tcx, topY + 0.62, tz1 + 0.1, PARA);
+    meshBox(0.45, 1.35, td + 0.6, tx0 - 0.1, topY + 0.62, tcz, PARA);
+    meshBox(0.45, 1.35, td + 0.6, tx1 + 0.1, topY + 0.62, tcz, PARA);
+    scene.add(flatPoly([[tx0 + 0.6, tz0 + 0.6], [tx1 - 0.6, tz0 + 0.6],
+      [tx1 - 0.6, tz1 - 0.6], [tx0 + 0.6, tz1 - 0.6]], topY + 0.05, MAT.roofWhite));
+    meshBox(12, 3.4, 8, tcx - tw * 0.22, topY + 1.7, tcz + td * 0.18, MAT.metal(0xc3c8ca, 0.62));
+    meshBox(6, 2.4, 5, tcx + tw * 0.2, topY + 1.2, tcz - td * 0.2, MAT.metal(0xb9bfc1, 0.66));
+    meshBox(3.2, 1.8, 3, tcx + tw * 0.28, topY + 0.9, tcz + td * 0.26, MAT.metal(0xb2b8ba, 0.7));
 
-      // 저층부 키네틱 파사드(타공 메탈 폴딩 패널) — 1~5층 외피, 상부 유리와 질감 대비
-      var kTop = Math.min(21.5, m.top - 1.6);
-      if (kTop > baseH + 2) {
-        var kg = boxGeo(w + 0.7, kTop - baseH, zB - zA + 0.3);
-        var km = new T.Mesh(kg, MAT.kinetic);
-        km.position.set((m.x0 + m.x1) / 2, GROUND + baseH + (kTop - baseH) / 2, (zA + zB) / 2);
-        km.castShadow = true;
-        km.receiveShadow = true;
-        scene.add(km);
-        // 키네틱 띠 상단 마감선(알루미늄 코핑)
-        meshBox(w + 0.9, 0.35, zB - zA + 0.5, (m.x0 + m.x1) / 2, GROUND + kTop + 0.16,
-          (zA + zB) / 2, floorM);
-      }
+    /* 4) 상단 NAVER 워드마크 — 사진처럼 타워 꼭대기 모서리에 흰 글자(네 면 모두) */
+    logoPlane(26, tx1 - 22, topY - 6.4, tz0 - 0.35, Math.PI);        // 북면
+    logoPlane(26, tx1 - 22, topY - 6.4, tz1 + 0.35, 0);              // 남면
+    logoPlane(26, tx1 + 0.35, topY - 6.4, tz0 + 22, Math.PI / 2);    // 동면
+    logoPlane(26, tx0 - 0.35, topY - 6.4, tz1 - 22, -Math.PI / 2);   // 서면
 
-      // 옥상 슬래브 + 파라펫
-      var topY = GROUND + m.top;
-      scene.add(flatPoly([[m.x0 + 0.5, zA + 0.5], [m.x1 - 0.5, zA + 0.5],
-        [m.x1 - 0.5, zB - 0.5], [m.x0 + 0.5, zB - 0.5]], topY + 0.04, MAT.roof));
-      [[m.x0, zA, m.x1, zA], [m.x0, zB, m.x1, zB]].forEach(function (pp) {
-        meshBox(pp[2] - pp[0], 1.1, 0.4, (pp[0] + pp[2]) / 2, topY + 0.55, pp[1], floorM);
-      });
-      [[m.x0, zA, m.x0, zB], [m.x1, zA, m.x1, zB]].forEach(function (pp) {
-        meshBox(0.4, 1.1, pp[3] - pp[1], pp[0], topY + 0.55, (pp[1] + pp[3]) / 2, floorM);
-      });
-
-      if (m.name === 'tower') {
-        // 옥상 태양광 패널 열 + 설비 + 펜트하우스
-        var pv = new Builder();
-        var pvGeo = new T.BoxGeometry(2.6, 0.1, 1.3);
-        var postGeo = new T.BoxGeometry(0.12, 1.0, 0.12);
-        for (var r0 = 0; r0 < 4; r0++) {
-          for (var c0 = 0; c0 < 5; c0++) {
-            var px = m.x0 + 6 + c0 * 5.4, pz = zA + 10 + r0 * 8.4;
-            var mx = new T.Matrix4();
-            mx.compose(new T.Vector3(px, topY + 1.0, pz),
-              new T.Quaternion().setFromEuler(new T.Euler(0.2, 0, 0)), new T.Vector3(1, 1, 1));
-            pv.push(pvGeo, mx, 0x3d4a55);
-            [-1, 1].forEach(function (sx) {
-              var mp = new T.Matrix4();
-              mp.setPosition(px + sx * 1.0, topY + 0.5, pz);
-              pv.push(postGeo, mp, 0x9fa3a2);
-            });
-          }
-        }
-        scene.add(pv.mesh(PV_MAT));
-        pvGeo.dispose();
-        postGeo.dispose();
-        meshBox(11, 3.6, 8, m.x1 - 9, topY + 1.8, zB - 9, MAT.metal(0xb8bbb8, 0.65));
-        meshBox(4, 2.2, 3.2, m.x0 + 6, topY + 1.1, zB - 8, MAT.metal(0xafb2af, 0.7));
-      }
-      if (m.name === 'sub') {
-        // 옥상 정원 + 로봇 착륙 패드
-        scene.add(flatPoly([[m.x0 + 2, zA + 2], [m.x1 - 2, zA + 2], [m.x1 - 2, zA + 16], [m.x0 + 2, zA + 16]],
-          topY + 0.06, MAT.roofLawn));
-        var pad = new T.Mesh(new T.CircleGeometry(5.4, 40), MAT.pad('R'));
-        pad.rotation.x = -Math.PI / 2;
-        pad.position.set((m.x0 + m.x1) / 2, topY + 0.14, zB - 16);
-        scene.add(pad);
-        meshBox(6, 2.4, 5, m.x0 + 8, topY + 1.2, zB - 8, MAT.metal(0xb8bbb8, 0.65));
-      }
-      if (m.name === 'podium') {
-        scene.add(flatPoly([[m.x0 + 1.5, zA + 1.5], [m.x1 - 1.5, zA + 1.5],
-          [m.x1 - 1.5, zB - 1.5], [m.x0 + 1.5, zB - 1.5]], topY + 0.06, MAT.roofLawn));
-        meshBox(5, 2.0, 4, m.x0 + 7, topY + 1.0, zB - 7, MAT.metal(0xb8bbb8, 0.7));
-      }
-    });
+    /* 5) 동측 차콜 포디움 — 3~4층 낮은 흑회색 상자 */
+    var px0 = tx1 - 3.0, px1 = x1 - 0.8;
+    var pz0 = z0 + 6.5, pz1 = z1 - 6.5;
+    var pH = 15.8;
+    var pcx = (px0 + px1) / 2, pcz = (pz0 + pz1) / 2;
+    meshBox(px1 - px0, pH, pz1 - pz0, pcx, GROUND + pH / 2, pcz, MAT.charcoalWall);
+    meshBox(px1 - px0 + 0.4, 0.55, pz1 - pz0 + 0.4, pcx, GROUND + pH + 0.2, pcz, ALU);
+    meshBox(px1 - px0 - 1.2, 0.12, pz1 - pz0 - 1.2, pcx, GROUND + pH + 0.5, pcz, MAT.metal(0x565d60, 0.85));
+    meshBox(px1 - px0 + 0.14, 2.4, pz1 - pz0 + 0.14, pcx, GROUND + 3.1, pcz, MAT.darkGlass);
+    meshBox(5, 1.9, 4, pcx, GROUND + pH + 1.2, pcz, MAT.metal(0x6f7578, 0.7));
   })();
 
-  /* ── 그 외 건물 — 크림/베이지 외벽 + 창·발코니 리듬 + 상가 포디움 ── */
+  /* ── 그 외 건물 — 건물마다 다른 외벽(화이트 주거 / 적벽돌 / 석재 / 차콜 / 우드) ──
+     사진 대조: 주거는 흰색~쿨그레이 벽 + 차콜 창 그리드, 학교는 적벽돌 + 베이지 창 띠 + 초록 옥상.
+     상가·근린생활은 네 가지 패밀리를 인덱스에 따라 돌려 써 같은 베이지 상자로 보이지 않게 한다. */
+  var SHOP_FAMS = ['brick', 'stone', 'charcoal', 'wood'];
+  var APT_TINTS = [0xffffff, 0xf4f7f8, 0xe9eef0, 0xf9fbfb];
   D.buildings.forEach(function (b, n) {
     if (b === gfTower || b === gfPodium || b === n1784) return;
     var pts = cleanRing(b.p);
@@ -1099,8 +1012,21 @@
     g.computeVertexNormals();
 
     var isLowShop = (b.k === 'commercial' || b.k === 'yes') && b.h < 12;
-    var wall = isLowShop ? MAT.shop : wallMat(b.k, n);
-    var roof = (b.k === 'apartments' || b.k === 'school') ? MAT.roofApt : MAT.roof;
+    var fam = SHOP_FAMS[n % SHOP_FAMS.length];
+    var wall, roof;
+    if (b.k === 'school') {
+      wall = MAT.school;
+      roof = MAT.roofGreen;
+    } else if (b.k === 'apartments') {
+      wall = MAT.apt(APT_TINTS[n % APT_TINTS.length], n % 3 === 2 ? 2 : 1);
+      roof = MAT.roofWhite;
+    } else if (isLowShop || b.k === 'commercial' || b.k === 'yes' || b.k === 'civic') {
+      wall = MAT.shopFamily(fam);
+      roof = MAT.roofWhite;
+    } else {
+      wall = wallMat(b.k, n);
+      roof = MAT.roof;
+    }
     var mesh = new T.Mesh(g, [roof, wall]);   // 0: 상·하 캡, 1: 옆면
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.y = GROUND;
@@ -1108,14 +1034,14 @@
     mesh.receiveShadow = true;
     scene.add(mesh);
 
-    // 저층 상가 포디움 톤 구분(2층)
+    // 저층 상가 포디움 — 상부와 다른 패밀리로 톤을 갈라 상가 띠를 읽힌다
     if (!isLowShop && b.h >= 12 && (b.k === 'apartments' || b.k === 'commercial' || b.k === 'civic')) {
       var bb = bboxOf(pts);
       var maxDim = Math.max(bb[1] - bb[0], bb[3] - bb[2], 8);
       var sp = scaledPoly(pts, 1 + 0.9 / maxDim);
       var bg = new T.ExtrudeGeometry(polyShape(sp), { depth: 6.8, bevelEnabled: false, steps: 1 });
       bg.computeVertexNormals();
-      var bm = new T.Mesh(bg, [MAT.roof, MAT.shop]);
+      var bm = new T.Mesh(bg, [MAT.roofWhite, MAT.shopFamily(SHOP_FAMS[(n + 2) % SHOP_FAMS.length])]);
       bm.rotation.x = -Math.PI / 2;
       bm.position.y = GROUND;
       bm.castShadow = true;
@@ -1126,8 +1052,8 @@
     // 옥상 설비
     if (b.h >= 24) {
       var c = centroidOf(pts);
-      meshBox(7, 3.0, 5.5, c[0], GROUND + b.h + 1.5, c[1], MAT.metal(0xb8b5ac, 0.72));
-      meshBox(4, 2.0, 3.2, c[0] + 8, GROUND + b.h + 1.0, c[1] + 5, MAT.metal(0xb0ada4, 0.75));
+      meshBox(7, 3.0, 5.5, c[0], GROUND + b.h + 1.5, c[1], MAT.metal(0xbcbdb8, 0.72));
+      meshBox(4, 2.0, 3.2, c[0] + 8, GROUND + b.h + 1.0, c[1] + 5, MAT.metal(0xb2b4b0, 0.75));
     }
 
     var eg = new T.EdgesGeometry(g, 24);
@@ -1147,62 +1073,175 @@
     });
   }
 
-  /* ── 라벨 ─────────────────────────────────────────── */
+  /* ── 라벨 — 랜드마크는 멀리서도, 단지·학교 이름은 가까이 들어왔을 때만 ──
+     이름은 OSM 실측에서 온다: 랜드마크(data.js labels) + 이름 있는 대지 폴리곤(districts).
+     화면에서 겹치면 뒤 순위를 감춰 글자가 포개지지 않게 한다. */
   function labelSprite(title, sub, scale) {
-    var W = 512, H = sub ? 170 : 120;
+    var W = 512, H = sub ? 170 : 128;
     var c = document.createElement('canvas');
     c.width = W; c.height = H;
     var g = c.getContext('2d');
     g.clearRect(0, 0, W, H);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.font = '600 58px -apple-system, "Pretendard", "Noto Sans KR", sans-serif';
-    g.fillStyle = 'rgba(255,255,255,0.82)';
-    g.shadowColor = 'rgba(255,255,255,0.95)';
-    g.shadowBlur = 16;
-    g.fillText(title, W / 2, sub ? 60 : 60);
+    g.font = '600 56px -apple-system, "Pretendard", "Noto Sans KR", sans-serif';
+    g.fillStyle = 'rgba(255,255,255,0.86)';
+    g.shadowColor = 'rgba(255,255,255,0.96)';
+    g.shadowBlur = 15;
+    g.fillText(title, W / 2, 62);
     g.shadowBlur = 0;
     g.fillStyle = '#3f3c36';
-    g.fillText(title, W / 2, sub ? 60 : 60);
+    g.fillText(title, W / 2, 62);
     if (sub) {
-      g.font = '400 42px -apple-system, "Pretendard", "Noto Sans KR", sans-serif';
+      g.font = '400 40px -apple-system, "Pretendard", "Noto Sans KR", sans-serif';
       g.fillStyle = '#6f6a61';
-      g.fillText(sub, W / 2, 124);
+      g.fillText(sub, W / 2, 126);
     }
     var tex = new T.CanvasTexture(c);
     tex.encoding = T.sRGBEncoding;
-    tex.minFilter = T.LinearFilter;
+    tex.minFilter = T.LinearMipmapLinearFilter;
     var mat = new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
     var sp = new T.Sprite(mat);
     var s = scale || 1;
     sp.scale.set(78 * s, 78 * s * (H / W), 1);
+    sp.userData = { w: 78 * s, h: 78 * s * (H / W), aspect: W / H, lv: 0, minD: 100, maxD: 1600 };
     return sp;
+  }
+
+  function pointInRing(x, z, ring) {
+    var hit = false;
+    for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      var xi = ring[i][0], zi = ring[i][1], xj = ring[j][0], zj = ring[j][1];
+      if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) hit = !hit;
+    }
+    return hit;
   }
 
   var leaderMat = new T.LineBasicMaterial({ color: 0x8d887d, transparent: true, opacity: 0.55 });
   var labelSprites = [];
-  D.labels.forEach(function (L) {
-    var sp = labelSprite(L.t, L.s, 0.8);
-    sp.position.set(L.x, L.y + 6, L.z);
+
+  function addLabel(o) {
+    var sp = labelSprite(o.t, o.s, o.sc);
+    sp.position.set(o.x, o.y, o.z);
+    sp.userData.lv = o.lv;
+    sp.userData.minD = o.minD;
+    sp.userData.maxD = o.maxD;
     scene.add(sp);
     labelSprites.push(sp);
-    if (L.y0 !== undefined) {
+    if (o.y0 !== undefined) {
       var lg = new T.BufferGeometry().setFromPoints([
-        new T.Vector3(L.x, L.y0 + 0.5, L.z),
-        new T.Vector3(L.x, L.y + 1.5, L.z)
+        new T.Vector3(o.x, o.y0 + 0.5, o.z),
+        new T.Vector3(o.x, o.y + 1.5, o.z)
       ]);
-      scene.add(new T.Line(lg, leaderMat));
+      var ln = new T.Line(lg, leaderMat);
+      scene.add(ln);
+      sp.userData.leader = ln;
     }
+    return sp;
+  }
+
+  /* 1) 랜드마크 — 그린팩토리·1784·불정교·탄천 (전경에서도) */
+  D.labels.forEach(function (L) {
+    addLabel({ t: L.t, s: L.s, x: L.x, y: L.y + 6, z: L.z, y0: L.y0, lv: 0, sc: 0.78, minD: 150, maxD: 1900 });
   });
 
-  /* 라벨은 멀리서만 — 가까이 붙으면 글자가 건물보다 커지므로 거리에 따라 사라진다 */
+  /* 2) 단지·학교 — 이름 있는 대지 폴리곤 안의 건물을 묶어 한 이름으로 */
+  (function districtLabels() {
+    var groups = [];
+    (D.districts || []).forEach(function (d) {
+      if (!d.n || d.k === 'park') return;
+      groups.push({ n: d.n, k: d.k, p: cleanRing(d.p), bld: [] });
+    });
+    D.buildings.forEach(function (b) {
+      var c = centroidOf(cleanRing(b.p));
+      groups.forEach(function (g) {
+        if (pointInRing(c[0], c[1], g.p)) g.bld.push(b);
+      });
+    });
+    var used = {};
+    groups.forEach(function (g) {
+      if (g.n === '네이버 그린팩토리' || g.n === '네이버 1784') return;
+      if (!g.bld.length) return;
+      var sx = 0, sz = 0, top = 0;
+      g.bld.forEach(function (b) {
+        var c = centroidOf(cleanRing(b.p));
+        sx += c[0]; sz += c[1];
+        if (b.h > top) top = b.h;
+      });
+      var nm = g.n.replace('임광보성아파트', '').replace('아파트', '');
+      used[nm] = 1;
+      used[g.n] = 1;
+      addLabel({
+        t: nm, s: g.k === 'school' ? '학교' : null,
+        x: sx / g.bld.length, z: sz / g.bld.length,
+        y: GROUND + top + 17, y0: GROUND + top, lv: 1, sc: 0.56, minD: 95, maxD: 720
+      });
+    });
+    /* 단지 폴리곤 밖에 선 이름 있는 건물 — 더샵스타파크 커뮤니티, 더클래스 효성빌딩 */
+    D.buildings.forEach(function (b) {
+      if (!b.n || b.n === '네이버 그린팩토리' || b.n === '네이버 1784') return;
+      if (b.n.length <= 2 || used[b.n]) return;      // 'A','101' 같은 동 번호는 단지 이름이 대신한다
+      var c = centroidOf(cleanRing(b.p));
+      var inGroup = false;
+      groups.forEach(function (g) { if (pointInRing(c[0], c[1], g.p)) inGroup = true; });
+      if (inGroup) return;
+      used[b.n] = 1;
+      addLabel({
+        t: b.n, s: null, x: c[0], z: c[1],
+        y: GROUND + b.h + 15, y0: GROUND + b.h, lv: 1, sc: 0.54, minD: 95, maxD: 720
+      });
+    });
+  })();
+
+  /* 거리 페이드 + 일정한 화면 크기 + 겹침 솎아내기.
+     스프라이트를 거리에 비례해 키우면 어느 거리에서나 같은 글자 크기로 읽힌다. */
+  var _labV = new T.Vector3();
+  var _labBoxes = [];
   function updateLabels() {
-    for (var li = 0; li < labelSprites.length; li++) {
-      var sp = labelSprites[li];
-      var d = sp.position.distanceTo(camera.position);
-      var o = d < 90 ? 0 : (d > 210 ? 1 : (d - 90) / 120);
-      sp.material.opacity = o;
-      sp.visible = o > 0.02;
+    var W = window.innerWidth, H = window.innerHeight;
+    var tanHalf = Math.tan(camera.fov * Math.PI / 360);
+    var order = [];
+    for (var i = 0; i < labelSprites.length; i++) {
+      var sp = labelSprites[i];
+      order.push({ sp: sp, d: sp.position.distanceTo(camera.position), lv: sp.userData.lv });
+    }
+    order.sort(function (a, b) { return (a.lv - b.lv) || (a.d - b.d); });
+    _labBoxes.length = 0;
+    for (var k = 0; k < order.length; k++) {
+      var s2 = order[k].sp, d = order[k].d, u = s2.userData;
+      var o;
+      if (u.lv === 1) {
+        // 단지·학교 — 가까이 들어왔을 때만(멀리서는 랜드마크만)
+        o = d < u.minD ? 0
+          : (d < u.minD + 60 ? (d - u.minD) / 60
+            : (d > u.maxD ? 0 : (d > u.maxD - 110 ? (u.maxD - d) / 110 : 1)));
+      } else {
+        // 랜드마크 — 아주 가까이 붙으면 글자가 건물을 덮으므로 거리에 따라 사라진다
+        o = d <= u.minD ? 0 : (d >= 430 ? 1 : (d - u.minD) / (430 - u.minD));
+      }
+      var show = o > 0.04;
+      if (show) {
+        var pxH = u.lv === 0 ? 34 : 26;
+        var hWorld = pxH * 2 * d * tanHalf / H;
+        s2.scale.set(hWorld * u.aspect, hWorld, 1);
+        var pw = pxH * u.aspect, ph = pxH;
+        _labV.copy(s2.position).project(camera);
+        if (_labV.z > 1 || _labV.z < -1) {
+          show = false;
+        } else {
+          var cx = (_labV.x * 0.5 + 0.5) * W, cy = (-_labV.y * 0.5 + 0.5) * H;
+          var b0 = cx - pw / 2, b1 = cx + pw / 2, b2 = cy - ph / 2, b3 = cy + ph / 2;
+          if (b1 < -40 || b0 > W + 40 || b3 < -40 || b2 > H + 40) show = false;
+          for (var q = 0; q < _labBoxes.length && show; q++) {
+            var p = _labBoxes[q];
+            if (b0 < p[1] + 8 && b1 > p[0] - 8 && b2 < p[3] + 6 && b3 > p[2] - 6) show = false;
+          }
+          if (show) _labBoxes.push([b0, b1, b2, b3]);
+        }
+      }
+      s2.material.opacity = show ? Math.min(1, o * 1.7) : 0;
+      s2.visible = show;
+      if (u.leader) u.leader.visible = show;
     }
   }
 
