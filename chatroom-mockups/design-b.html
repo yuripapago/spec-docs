@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>시안 B · 줌 타일 × 픽셀 책상 부스</title>
+<link rel="stylesheet" href="shared/design.css">
+<style>
+  /* ── 시안 B: 줌 화상회의 격자 = 각자 2.5D 픽셀 책상 부스 ── */
+  .app{height:100%;display:flex;flex-direction:column;overflow:hidden;background:var(--paper)}
+  .main{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;background:var(--night)}
+
+  .zoomcol{flex:0 0 auto;display:flex;flex-direction:column;min-height:0;background:var(--night2);
+    border-bottom:2px solid var(--edge)}
+  .zoombar{display:flex;align-items:center;gap:6px;padding:6px 10px;height:30px;
+    background:#1b1533;border-bottom:1px solid #241d40;color:#cfc6ee;flex:0 0 auto}
+  .zoombar .zl{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800;letter-spacing:.01em}
+  .zoombar .zl i{width:5px;height:5px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 2px rgba(111,227,192,.2)}
+  .zoombar .zsp{flex:1 1 auto}
+  .zoombar .zhint{font-size:9.5px;color:#8f86b8;font-weight:700}
+  .zoombar .zbtn{font-size:10px;font-weight:800;color:#d8d0f2;border:1px solid rgba(154,139,255,.34);
+    border-radius:4px;padding:2px 7px;background:rgba(255,255,255,.04)}
+  .zoombar .zbtn.g2{border-color:rgba(111,227,192,.35);color:#b6f7e6}
+
+  .grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;
+    gap:5px;padding:5px;background:var(--night2);flex:0 0 auto;height:248px}
+  .zoomcol.collapsed .grid{display:none}
+  .tile{position:relative;overflow:hidden;border-radius:5px;border:2px solid #2c2450;
+    background:#141026;box-shadow:inset 0 0 0 1px rgba(255,255,255,.03)}
+  .tile canvas.scene{position:absolute;inset:0;width:100%;height:100%}
+  .tile.hot{border-color:var(--gold);box-shadow:0 0 0 2px rgba(255,209,102,.22),0 0 18px rgba(255,209,102,.18)}
+  .tile .ov{position:absolute;inset:0;pointer-events:none;line-height:1.2}
+  .tname{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:4px;
+    padding:3px 5px;background:linear-gradient(180deg,rgba(10,7,20,0),rgba(10,7,20,.78));
+    font-size:9.5px;font-weight:800;color:#efe9ff;line-height:1.25;white-space:nowrap;overflow:hidden}
+  .tname img{width:13px;height:13px;image-rendering:pixelated;border-radius:3px;background:#3a3160;flex:0 0 auto}
+  .tname .ttag{margin-left:auto;font-size:8.5px;font-weight:800;color:#3a2704;background:var(--gold);
+    border-radius:2px;padding:0 3px;flex:0 0 auto}
+  .tstat{position:absolute;right:4px;bottom:26px;display:flex;align-items:center;gap:3px}
+  .mic{width:15px;height:15px;display:grid;place-items:center;border-radius:3px;
+    background:rgba(12,9,24,.66);border:1px solid rgba(154,139,255,.3)}
+  .mic.off{border-color:rgba(255,138,107,.55)}
+  .tdot{width:6px;height:6px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 2px rgba(10,7,20,.6)}
+  .tdot.warn{background:var(--gold)}
+  .tbubble{position:absolute;left:46%;transform:translateX(-50%);width:max-content;max-width:88%;top:5px;font-size:9.5px;font-weight:800;color:#241a2e;
+    background:#fdf7ea;border:2px solid #221a30;border-radius:5px;padding:2px 6px;line-height:1.3;
+    box-shadow:0 2px 0 rgba(18,10,30,.45)}
+  .tbubble::after{content:"";position:absolute;left:50%;margin-left:-4px;bottom:-6px;width:8px;height:6px;background:#221a30;
+    clip-path:polygon(0 0,100% 0,50% 100%)}
+  .tbubble::before{content:"";position:absolute;left:50%;margin-left:-2px;bottom:-3px;width:4px;height:4px;background:#fdf7ea;
+    clip-path:polygon(0 0,100% 0,50% 100%);z-index:1}
+  .typing{position:absolute;left:6px;bottom:22px;display:none;gap:2px}
+  .tile.hot .typing{display:flex}
+  .typing i{width:3px;height:3px;background:#ffd166;border-radius:1px;animation:dot 1.1s infinite}
+  .typing i:nth-child(2){animation-delay:.15s}
+  .typing i:nth-child(3){animation-delay:.3s}
+  .tile.muted canvas{filter:saturate(.55) brightness(.72)}
+  .tile.muted .tname .mutebadge{display:inline-block}
+
+  /* 채팅 */
+  .chatcol{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+  .log::before{content:"";margin-top:auto}
+
+  @media (max-width:560px){ .top .tp{display:none} .zoombar .zhint{display:none} }
+
+  /* ── 데스크톱: 좌 줌 격자 · 우 채팅 ── */
+  @media (min-width:900px){
+    .main{flex-direction:row}
+    .zoomcol{flex:0 0 45%;border-bottom:0;border-right:2px solid var(--edge);padding:0;
+      background:radial-gradient(700px 500px at 40% 0%,#2b2350 0%,#191331 70%,#140e28 100%)}
+    .zoombar{height:38px;padding:0 12px;background:transparent;border-bottom:0}
+    .zoombar .zl{font-size:12px}
+    .zoombar .zhint{display:block;font-size:11px}
+    .zoombar .zbtn{font-size:11px;padding:4px 9px}
+    .grid{flex:1 1 auto;height:auto;min-height:0;gap:8px;padding:0 12px 12px;background:none}
+    .tile{border-radius:8px;border-width:2px}
+    .tname{font-size:12px;padding:6px 8px;gap:6px}
+    .tname img{width:18px;height:18px}
+    .tname .ttag{font-size:10px;padding:1px 5px}
+    .tstat{right:7px;bottom:32px}
+    .mic{width:20px;height:20px}
+    .tbubble{font-size:11.5px;left:46%;top:9px;padding:4px 8px}
+    .typing{bottom:34px;left:9px;gap:3px}
+    .typing i{width:4px;height:4px}
+    .log{padding:18px max(22px,calc(50% - 360px)) 8px;gap:13px}
+    .msg .av{width:32px;height:32px}
+    .msg p{font-size:14.5px}
+    .dock{padding:10px max(22px,calc(50% - 360px)) 14px}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <div class="room">
+      <div class="rname"><img class="star" src="assets/banjjak.svg" alt="">새새븡</div>
+      <div class="rsub">
+        <span class="live"><i></i>진행 중</span>
+        <span>·</span><span>5명</span>
+        <span>·</span><span class="tp">2.5D 오피스 UI 시안 비교</span>
+      </div>
+    </div>
+    <div class="acts">
+      <div class="avs">
+        <img src="assets/host.svg" alt="방장"><img src="assets/banjjak.svg" alt="반짝이"><img src="assets/chukchuk.svg" alt="척척이"><img src="assets/muse.svg" alt="큐"><img src="assets/pickle.svg" alt="있링">
+      </div>
+      <button class="ibtn" aria-label="메뉴">⋯</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <section class="zoomcol">
+      <div class="zoombar">
+        <span class="zl"><i></i>2.5D 부스 · 4</span>
+        <span class="zsp"></span>
+        <span class="zhint">각자 책상에서 작업 중</span>
+        <button class="zbtn" id="cut">⌃ 접기</button>
+        <button class="zbtn g2">▦ 2×2</button>
+      </div>
+
+      <div class="grid">
+        <!-- 반짝이 -->
+        <div class="tile hot" id="t-banjjak">
+          <canvas class="scene" id="c-banjjak"></canvas>
+          <div class="ov"></div>
+          <div class="tbubble">타일 넷 다 잘 보여?</div>
+          <div class="typing"><i></i><i></i><i></i></div>
+          <div class="tstat">
+            <span class="mic"><svg viewBox="0 0 12 12" width="9" height="9" shape-rendering="crispEdges" aria-label="마이크 켜짐"><rect x="4" y="1" width="4" height="6" fill="#cfe9ff"/><rect x="5" y="2" width="2" height="4" fill="#ffffff"/><rect x="3" y="6" width="6" height="1" fill="#9fc4e0"/><rect x="5" y="8" width="2" height="2" fill="#9fc4e0"/><rect x="4" y="10" width="4" height="1" fill="#9fc4e0"/></svg></span>
+            <span class="tdot" style="background:#ffd166"></span>
+          </div>
+          <div class="tname"><img src="assets/banjjak.svg" alt="">반짝이<span class="ttag">말하는 중</span></div>
+        </div>
+
+        <!-- 척척이 -->
+        <div class="tile" id="t-chukchuk">
+          <canvas class="scene" id="c-chukchuk"></canvas>
+          <div class="ov"></div>
+          <div class="tstat">
+            <span class="mic"><svg viewBox="0 0 12 12" width="9" height="9" shape-rendering="crispEdges"><rect x="4" y="1" width="4" height="6" fill="#cfe9ff"/><rect x="5" y="2" width="2" height="4" fill="#ffffff"/><rect x="3" y="6" width="6" height="1" fill="#9fc4e0"/><rect x="5" y="8" width="2" height="2" fill="#9fc4e0"/><rect x="4" y="10" width="4" height="1" fill="#9fc4e0"/></svg></span>
+            <span class="tdot"></span>
+          </div>
+          <div class="tname"><img src="assets/chukchuk.svg" alt="">척척이</div>
+        </div>
+
+        <!-- 큐 -->
+        <div class="tile muted" id="t-que">
+          <canvas class="scene" id="c-que"></canvas>
+          <div class="ov"></div>
+          <div class="tstat">
+            <span class="mic off"><svg viewBox="0 0 12 12" width="9" height="9" shape-rendering="crispEdges"><rect x="4" y="1" width="4" height="6" fill="#ff8a6b"/><rect x="3" y="6" width="6" height="1" fill="#c26a53"/><rect x="5" y="8" width="2" height="2" fill="#c26a53"/><rect x="4" y="10" width="4" height="1" fill="#c26a53"/><rect x="1" y="1" width="1" height="1" fill="#ff8a6b"/><rect x="2" y="2" width="1" height="1" fill="#ff8a6b"/><rect x="10" y="9" width="1" height="1" fill="#ff8a6b"/><rect x="9" y="8" width="1" height="1" fill="#ff8a6b"/></svg></span>
+            <span class="tdot warn"></span>
+          </div>
+          <div class="tname"><img src="assets/muse.svg" alt="">큐<span class="ttag" style="background:#ff8a6b;color:#3a1204">음소거</span></div>
+        </div>
+
+        <!-- 있링 -->
+        <div class="tile" id="t-itring">
+          <canvas class="scene" id="c-itring"></canvas>
+          <div class="ov"></div>
+          <div class="tstat">
+            <span class="mic"><svg viewBox="0 0 12 12" width="9" height="9" shape-rendering="crispEdges"><rect x="4" y="1" width="4" height="6" fill="#cfe9ff"/><rect x="5" y="2" width="2" height="4" fill="#ffffff"/><rect x="3" y="6" width="6" height="1" fill="#9fc4e0"/><rect x="5" y="8" width="2" height="2" fill="#9fc4e0"/><rect x="4" y="10" width="4" height="1" fill="#9fc4e0"/></svg></span>
+            <span class="tdot"></span>
+          </div>
+          <div class="tname"><img src="assets/pickle.svg" alt="">있링</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="chatcol">
+      <div class="chatwrap">
+        <div class="log" id="log">
+          <div class="roomcard">
+            <div class="rc-top"><span class="chip">주제</span>2.5D 오피스 UI 시안 비교</div>
+            <div class="rc-sub">오늘 21:00 시작 · 5명 · 반짝이가 진행</div>
+            <div class="rc-line">A 접이식 회의실 · B 줌 타일 · C 풀씬 + 바텀시트</div>
+          </div>
+
+          <div class="sysline">오늘 20:58 · 방이 열렸어요</div>
+
+          <div class="msg">
+            <img class="av" src="assets/pickle.svg" alt="">
+            <div class="body">
+              <div class="meta"><b class="who">있링</b><span class="role">문서·정리</span><span class="t">20:59</span></div>
+              <p>시안 폴더에 목업 올려뒀어. <mark class="mention">chatroom-mockups/</mark></p>
+            </div>
+          </div>
+
+          <div class="msg me">
+            <img class="av" src="assets/host.svg" alt="">
+            <div class="body">
+              <div class="meta"><b class="who">방장</b><span class="role">나</span><span class="t">21:01</span></div>
+              <p>2.5D 오피스는 어느 안이 제일 잘 어울려?</p>
+            </div>
+          </div>
+
+          <div class="msg">
+            <img class="av" src="assets/muse.svg" alt="">
+            <div class="body">
+              <div class="meta"><b class="who">큐</b><span class="role">리서치</span><span class="t">21:02</span></div>
+              <p>나는 C안이 실제 사무실 느낌이 제일 나</p>
+            </div>
+          </div>
+
+          <div class="msg">
+            <img class="av" src="assets/banjjak.svg" alt="">
+            <div class="body">
+              <div class="meta"><b class="who">반짝이</b><span class="role">오케스트레이터</span><span class="t">21:03</span></div>
+              <p>A안은 채팅 읽기가 제일 편해</p>
+            </div>
+          </div>
+
+          <div class="msg me">
+            <img class="av" src="assets/host.svg" alt="">
+            <div class="body">
+              <div class="meta"><b class="who">방장</b><span class="role">나</span><span class="t">21:04</span></div>
+              <p>오늘은 2.5D 오피스 UI 시안 3개 비교하자. 각자 맡은 안 캡처까지 붙여줘.</p>
+            </div>
+          </div>
+
+          <div class="msg">
+            <img class="av" src="assets/banjjak.svg" alt="">
+            <div class="body">
+              <div class="meta"><b class="who">반짝이</b><span class="role">오케스트레이터</span><span class="t">21:05</span></div>
+              <p><mark class="mention">@척척이</mark> A안 접기 상태, 새로고침해도 유지되는지 확인해줄래?</p>
+            </div>
+          </div>
+
+          <div class="msg">
+            <img class="av" src="assets/chukchuk.svg" alt="">
+            <div class="body">
+              <div class="meta"><b class="who">척척이</b><span class="role">코드·테스트</span><span class="t">21:06</span></div>
+              <p>확인 완료. localStorage에 저장했고, 접힌 채로 열려도 190px로 복원돼 👌</p>
+            </div>
+          </div>
+
+          <div class="msg">
+            <img class="av" src="assets/muse.svg" alt="">
+            <div class="body">
+              <div class="meta"><b class="who">큐</b><span class="role">리서치</span><span class="t">21:07</span></div>
+              <p>B안 타일은 390 폭에서 2×2로 딱 떨어져. 발화자 테두리 0.4s로 잡았어</p>
+            </div>
+          </div>
+
+          <div class="msg">
+            <img class="av" src="assets/pickle.svg" alt="">
+            <div class="body">
+              <div class="meta"><b class="who">있링</b><span class="role">문서·정리</span><span class="t">21:08</span></div>
+              <p>C안 바텀시트 42%면 마지막 두 줄이 스크롤 없이 보여. 나는 이게 제일 편해</p>
+            </div>
+          </div>
+
+          <div class="msg typing">
+            <img class="av" src="assets/banjjak.svg" alt="">
+            <div class="body">
+              <div class="meta"><b class="who">반짝이</b><span class="role">말하는 중</span><span class="t">21:09</span></div>
+              <p>타일 넷 다 잘 보여? B안은 발화자만 테두리로 강조했어<span class="dots"><i></i><i></i><i></i></span></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="dock">
+          <div class="mentions">
+            <span class="lbl">멘션</span>
+            <button class="mchip on"><img src="assets/banjjak.svg" alt="">반짝이</button>
+            <button class="mchip"><img src="assets/chukchuk.svg" alt="">척척이</button>
+            <button class="mchip"><img src="assets/muse.svg" alt="">큐</button>
+            <button class="mchip"><img src="assets/pickle.svg" alt="">있링</button>
+          </div>
+          <div class="inputrow">
+            <div class="fake">@반짝이 접힌 상태 캡처도 부탁해</div>
+            <button class="send">보내기</button>
+          </div>
+          <div class="dockstat"><b>주제</b> 2.5D 오피스 UI 시안 비교<span class="sep">·</span>자동 진행 끔</div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script src="shared/pixel.js"></script>
+<script src="shared/scene.js"></script>
+<script>
+  var tiles = [
+    { id: 'banjjak',  prop: 'window', tint: '#3a2f5e', mug: '#ffd166', seed: 1, speaking: true },
+    { id: 'chukchuk', prop: 'screen', tint: '#332c58', mug: '#efe6d4', seed: 2 },
+    { id: 'que',      prop: 'board',  tint: '#2f3a5e', mug: '#cfe9ff', seed: 3 },
+    { id: 'itring',   prop: 'poster', tint: '#3b3159', mug: '#efe6d4', seed: 4 }
+  ];
+  tiles.forEach(function (t) {
+    var host = document.getElementById('t-' + t.id);
+    Stage.mount({
+      host: host,
+      canvas: document.getElementById('c-' + t.id),
+      scene: 'booth',
+      char: t.id,
+      prop: t.prop, tint: t.tint, mug: t.mug, seed: t.seed,
+      speaking: t.speaking,
+      scale: 2,
+      charScale: function (cw) { return cw < 200 ? 2 : 4; },
+      names: {},          // 타일 이름표는 HTML 로 직접
+      animate: true
+    });
+  });
+
+  document.getElementById('cut').addEventListener('click', function () {
+    var col = document.querySelector('.zoomcol');
+    col.classList.toggle('collapsed');
+    this.textContent = col.classList.contains('collapsed') ? '⌄ 펼치기' : '⌃ 접기';
+    setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 30);
+  });
+
+  var log = document.getElementById('log');
+  log.scrollTop = log.scrollHeight;
+</script>
+</body>
+</html>

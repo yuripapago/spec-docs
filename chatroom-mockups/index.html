@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ai-chat-room · 2.5D 줌·오피스 UI 시안 3종</title>
+<style>
+  :root{--night:#151129;--paper:#fdfaf3;--ink:#241f33;--muted:#8b8299;--edge:#0e0a1c;
+        --gold:#ffd166;--mint:#6fe3c0;--violet:#9a8bff;--pink:#ff92c6}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--night);color:#e9e2ff;
+    font:15px/1.6 "Pretendard","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif}
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:21px;margin:0 0 4px;letter-spacing:-.3px}
+  .sub{color:#a79dd0;font-size:13px;margin-bottom:22px}
+  .card{background:#1d1735;border:2px solid var(--edge);border-radius:12px;padding:16px;margin-bottom:18px;
+    box-shadow:0 6px 0 rgba(0,0,0,.28)}
+  .chead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .badge{font-size:11px;font-weight:800;letter-spacing:.04em;color:#3a2704;background:var(--gold);
+    border-radius:4px;padding:2px 7px}
+  .card h2{font-size:16px;margin:0;letter-spacing:-.2px}
+  .card .tag{font-size:11.5px;color:#a79dd0}
+  .shots{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:760px){.shots{grid-template-columns:1fr}}
+  figure{margin:0}
+  figure img{width:100%;display:block;border-radius:8px;border:1px solid #342b5b;background:#0f0b1e}
+  figcaption{font-size:11.5px;color:#9a90c0;margin-top:6px}
+  .links{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .links a{font-size:12.5px;font-weight:700;color:#d8d1ff;text-decoration:none;
+    border:1px solid rgba(154,139,255,.4);border-radius:6px;padding:5px 10px;background:rgba(255,255,255,.04)}
+  .links a:hover{background:rgba(154,139,255,.16)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>새새븡 · 2.5D 줌·오피스 UI 시안 3종</h1>
+  <div class="sub">모바일 390×844 · 데스크톱 1440×900 (2배 해상도 캡처) · 픽셀 캔버스는 imageSmoothingEnabled=false</div>
+
+  <div class="card">
+    <div class="chead"><span class="badge">시안 A</span><h2>접이식 2.5D 회의실 + 채팅 분할</h2>
+      <span class="tag">회의실 캔버스 190px(접기/펼치기) · 아래 큰 채팅 · 데스크톱 좌45:우55</span></div>
+    <div class="shots">
+      <figure><img src="a-mobile.png" alt="시안 A 모바일"><figcaption>모바일 390×844</figcaption></figure>
+      <figure><img src="a-desktop.png" alt="시안 A 데스크톱"><figcaption>데스크톱 1440×900</figcaption></figure>
+    </div>
+    <div class="links"><a href="design-a.html">design-a.html 열기</a></div>
+  </div>
+
+  <div class="card">
+    <div class="chead"><span class="badge">시안 B</span><h2>줌 타일 × 픽셀 책상 부스</h2>
+      <span class="tag">참여자별 2.5D 부스 2×2 · 발화자 테두리/말풍선 · 음소거 상태</span></div>
+    <div class="shots">
+      <figure><img src="b-mobile.png" alt="시안 B 모바일"><figcaption>모바일 390×844</figcaption></figure>
+      <figure><img src="b-desktop.png" alt="시안 B 데스크톱"><figcaption>데스크톱 1440×900</figcaption></figure>
+    </div>
+    <div class="links"><a href="design-b.html">design-b.html 열기</a></div>
+  </div>
+
+  <div class="card">
+    <div class="chead"><span class="badge">시안 C</span><h2>오피스 풀씬 + 바텀시트/글래스 채팅</h2>
+      <span class="tag">씬 58% · 시트 42% · [전체 기록] 누르면 위로 펼쳐짐 · 데스크톱은 우측 글래스 패널</span></div>
+    <div class="shots">
+      <figure><img src="c-mobile.png" alt="시안 C 모바일"><figcaption>모바일 390×844</figcaption></figure>
+      <figure><img src="c-desktop.png" alt="시안 C 데스크톱"><figcaption>데스크톱 1440×900</figcaption></figure>
+    </div>
+    <div class="links"><a href="design-c.html">design-c.html 열기</a></div>
+  </div>
+</div>
+</body>
+</html>
